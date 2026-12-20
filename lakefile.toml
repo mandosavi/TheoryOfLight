@@ -1,0 +1,6 @@
+name = "theory_of_light"
+version = "0.1.0"
+defaultTargets = ["TheoryOfLight"]
+
+[[lean_lib]]
+name = "TheoryOfLight"

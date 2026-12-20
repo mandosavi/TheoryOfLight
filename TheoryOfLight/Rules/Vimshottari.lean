@@ -15,10 +15,10 @@ def citationVimshottari : SourceCitation := {
   text        := .bphs
   edition     := .santhanam1984
   chapter     := 46
-  verse       := "1-14"
-  sanskritKey := "vimshottari_dasha_varsha"
+  verse       := "12-15"
+  sanskritKey := "krittikatah_samarabhya_vimshottari"
   school      := .parashari
-  note        := "120-year canonical human lifespan cycle"
+  note        := "120-yr cycle; BPHS literally starts at Krittika = Sun (6), mathematically equivalent to Ashwini = Ketu (7) since 3 × 9 = 27"
 }
 
 /-- Fixed 9-planet Vimshottari sequence starting from Ketu (Ashwini). -/

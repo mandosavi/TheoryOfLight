@@ -11,6 +11,7 @@ import TheoryOfLight.Rules.Vimshottari
 import TheoryOfLight.Proofs.CoreProofs
 import TheoryOfLight.Proofs.AshtakavargaProofs
 import TheoryOfLight.Proofs.TimingProofs
+import TheoryOfLight.Proofs.VerificationTests
 
 /-!
 # Theory of Light — Root Module

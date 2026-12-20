@@ -7,19 +7,30 @@ import TheoryOfLight.Core.Philosophy
 
 Decouples continuous ephemeris computation (done outside Lean) from discrete,
 exact rule verification inside Lean.
+
+Single source of truth: only exact `Arcsec` longitudes are stored; `lagna` and
+`positions` are derived via `Arcsec.rashiOf`, making contradictory
+`(longitude, sign)` states unrepresentable.
 -/
 
 namespace TheoryOfLight.Core
 
-/-- Discrete natal chart snapshot with explicit metadata. -/
+/-- Discrete natal chart snapshot with explicit metadata and single-source longitudes. -/
 structure ChartSnapshot where
   chartId : String
   config : SchoolConfig
-  lagna : Rashi
-  positions : Graha → Rashi
+  lagnaLon : Arcsec
   longitudes : Graha → Arcsec
 
-/-- Helper extracting a classical planet's sign from a chart snapshot. -/
+/-- Derived Lagna sign guaranteed consistent with `lagnaLon`. -/
+def ChartSnapshot.lagna (c : ChartSnapshot) : Rashi :=
+  c.lagnaLon.rashiOf
+
+/-- Derived planet sign guaranteed consistent with `longitudes`. -/
+def ChartSnapshot.positions (c : ChartSnapshot) (g : Graha) : Rashi :=
+  (c.longitudes g).rashiOf
+
+/-- Helper extracting a classical contributor's sign from a chart snapshot. -/
 def ChartSnapshot.contributorSign (c : ChartSnapshot) : Contributor → Rashi
   | .planet g => c.positions g.toGraha
   | .lagna    => c.lagna

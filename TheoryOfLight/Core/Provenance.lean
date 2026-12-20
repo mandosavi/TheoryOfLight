@@ -3,8 +3,8 @@
 
 Key lessons from classical textual criticism:
 - *BPHS* editions (Santhanam 97-ch. vs. G.C. Sharma) shift by +1 to +2 chapters.
-- Ayanamsa, Parashari vs. Jaimini, Karaka count (7 vs. 8), and node type
-  (mean vs. true) must always be explicit metadata, never implicit defaults.
+- Ayanamsa, Parashari vs. Jaimini, Karaka count (7 vs. 8), node type
+  (mean vs. true), and disputed node aspects must always be explicit metadata.
 -/
 
 namespace TheoryOfLight.Core
@@ -12,12 +12,14 @@ namespace TheoryOfLight.Core
 /-- Canonical source text identifier. -/
 inductive TextId where
   | bphs
+  | brihatJataka
   | phaladeepika
   | jatakaParijata
   | saravali
   | kathaUpanishad
   | svetasvataraUpanishad
   | maitriUpanishad
+  | chandogyaUpanishad
   deriving Repr, DecidableEq, BEq, Inhabited
 
 /-- Specific printed or digital edition to avoid chapter-offset confusion. -/
@@ -70,6 +72,9 @@ structure SchoolConfig where
   karakaScheme : KarakaScheme
   drishtiModel : DrishtiModel
   nodeType : NodeType
+  /-- Strict BPHS Ch. 26 assigns special aspects only to Mars, Jupiter, Saturn (`false`).
+      Modern North Indian Parashari lineages also assign 5/7/9 to Rahu/Ketu (`true`). -/
+  nodeAspects : Bool := false
   deriving Repr, DecidableEq, BEq, Inhabited
 
 /-- Typed provenance citation attached to every classical rule and trace step. -/

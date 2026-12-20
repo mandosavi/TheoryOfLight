@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+cd "$repo_root"
+
+echo "==> 1. Building project (lake build)"
+lake build
+
+echo "==> 2. Scanning for forbidden keywords in Lean code (ignoring comments)"
+python3 - <<'PY'
+import pathlib, re, sys
+
+FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|unsafe|partial)\b|^\s*axiom\b', re.MULTILINE)
+
+def strip_lean_comments(src: str) -> str:
+    out = []
+    i, n, depth = 0, len(src), 0
+    while i < n:
+        if depth == 0 and src[i:i+2] == '--':
+            while i < n and src[i] != '\n':
+                i += 1
+        elif src[i:i+2] == '/-':
+            depth += 1
+            i += 2
+        elif depth > 0 and src[i:i+2] == '-/':
+            depth -= 1
+            i += 2
+        else:
+            if depth == 0:
+                out.append(src[i])
+            elif src[i] == '\n':
+                out.append('\n')
+            i += 1
+    return ''.join(out)
+
+files = [pathlib.Path("TheoryOfLight.lean")] + sorted(pathlib.Path("TheoryOfLight").rglob("*.lean"))
+bad = []
+for f in files:
+    cleaned = strip_lean_comments(f.read_text(encoding="utf-8"))
+    for lineno, line in enumerate(cleaned.splitlines(), 1):
+        if FORBIDDEN.search(line):
+            bad.append(f"{f}:{lineno}: {line}")
+
+if bad:
+    print("ERROR: Forbidden keywords found in code:")
+    for item in bad:
+        print("  " + item)
+    sys.exit(1)
+print(f"CLEAN: scanned {len(files)} Lean files, zero forbidden keywords.")
+PY
+
+echo "==> 3. Auditing #print axioms for headline theorems"
+lake env lean --stdin <<'EOF'
+import TheoryOfLight
+#print axioms TheoryOfLight.Proofs.Ashtakavarga.chart_sav_total_eq_337
+#print axioms TheoryOfLight.Proofs.Ashtakavarga.chart_bav_total_exact
+#print axioms TheoryOfLight.Proofs.Ashtakavarga.bav_score_le_8
+#print axioms TheoryOfLight.Proofs.Ashtakavarga.sav_score_le_56
+#print axioms TheoryOfLight.Proofs.Ashtakavarga.bav_table_sum_exact
+#print axioms TheoryOfLight.Proofs.Ashtakavarga.sav_table_sum_eq_337
+#print axioms TheoryOfLight.Proofs.Timing.vimshottari_sum_eq_120
+#print axioms TheoryOfLight.Proofs.Core.houseOffset_advance
+#print axioms TheoryOfLight.Proofs.Core.houseOffset_antisymm
+#print axioms TheoryOfLight.Proofs.Core.graha_drishti_includes_seventh
+#print axioms TheoryOfLight.Proofs.Core.nodes_no_drishti_strict
+#print axioms TheoryOfLight.Proofs.Core.strict_tattva_non_luminary
+#print axioms TheoryOfLight.Proofs.Core.debilitation_is_seventh_from_exaltation
+#print axioms TheoryOfLight.Proofs.VerificationTests.raman_sav_all_12
+#print axioms TheoryOfLight.Proofs.VerificationTests.raman_taurus_bav
+#print axioms TheoryOfLight.Proofs.VerificationTests.pvr_chart6_mercury_bav
+#print axioms TheoryOfLight.Proofs.VerificationTests.boundary_nakshatra_ashwini_to_bharani
+#print axioms TheoryOfLight.Proofs.VerificationTests.special_aspects_check
+EOF
+
+echo "==> AUDIT PASSED"

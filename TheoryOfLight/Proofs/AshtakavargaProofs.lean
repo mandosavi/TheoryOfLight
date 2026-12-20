@@ -125,6 +125,24 @@ theorem chart_bav_total_exact (chart : ChartSnapshot) (p : SaptaGraha) :
   rw [heq]
   exact bav_table_sum_exact p
 
+/-- Every sign receives between 0 and 56 Bindus in any chart's Sarvashtakavarga. -/
+theorem sav_score_le_56 (chart : ChartSnapshot) (sign : Rashi) :
+    savScore chart sign ≤ 56 := by
+  unfold savScore
+  have hle : ∀ (xs : List SaptaGraha),
+      sumMap xs (fun p => bavScore chart p sign) ≤ xs.length * 8 := by
+    intro xs
+    induction xs with
+    | nil => simp [sumMap]
+    | cons p ps ih =>
+      rw [sumMap_cons]
+      have hp := bav_score_le_8 chart p sign
+      simp [Nat.succ_mul]
+      omega
+  have h56 : SaptaGraha.all.length * 8 = 56 := rfl
+  rw [← h56]
+  exact hle SaptaGraha.all
+
 /-- Universal Sarvashtakavarga conservation theorem: **SAV always sums to 337** for every chart! -/
 theorem chart_sav_total_eq_337 (chart : ChartSnapshot) :
     savChartTotal chart = 337 := by

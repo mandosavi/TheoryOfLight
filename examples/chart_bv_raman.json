@@ -1,0 +1,24 @@
+{
+  "chartId": "bv_raman_hpa_business_demo",
+  "config": {
+    "school": "parashari",
+    "bphsEdition": "santhanam1984",
+    "ayanamsa": "raman",
+    "karakaScheme": "sthira",
+    "drishtiModel": "grahaDrishti",
+    "nodeType": "mean",
+    "nodeAspects": false
+  },
+  "lagna": { "sign": "aquarius", "deg": 1, "min": 0, "sec": 0 },
+  "longitudes": {
+    "sun":     { "sign": "cancer",   "deg": 1, "min": 0, "sec": 0 },
+    "moon":    { "sign": "taurus",   "deg": 1, "min": 0, "sec": 0 },
+    "mars":    { "sign": "leo",      "deg": 1, "min": 0, "sec": 0 },
+    "mercury": { "sign": "leo",      "deg": 1, "min": 0, "sec": 0 },
+    "jupiter": { "sign": "scorpio",  "deg": 1, "min": 0, "sec": 0 },
+    "venus":   { "sign": "leo",      "deg": 1, "min": 0, "sec": 0 },
+    "saturn":  { "sign": "taurus",   "deg": 1, "min": 0, "sec": 0 },
+    "rahu":    { "sign": "pisces",   "deg": 1, "min": 0, "sec": 0 },
+    "ketu":    { "sign": "virgo",    "deg": 1, "min": 0, "sec": 0 }
+  }
+}

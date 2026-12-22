@@ -1,0 +1,23 @@
+{
+  "dasha": {
+    "mahadasha": "rahu",
+    "antardasha": "ketu"
+  },
+  "transits": {
+    "saturn": "aquarius",
+    "jupiter": "taurus",
+    "rahu": "pisces",
+    "ketu": "virgo"
+  },
+  "query": {
+    "id": "business_launch_dormant",
+    "label": "Will I start a successful business? (dormant timing)",
+    "primaryHouses": [7, 10, 11],
+    "karakas": ["mercury", "jupiter", "saturn"],
+    "purushartha": {
+      "effort": "high",
+      "consciousAlignment": true,
+      "note": "High free will still cannot invent an inactive timing window"
+    }
+  }
+}

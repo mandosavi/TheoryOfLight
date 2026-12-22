@@ -1,6 +1,10 @@
 name = "theory_of_light"
 version = "0.1.0"
-defaultTargets = ["TheoryOfLight"]
+defaultTargets = ["TheoryOfLight", "lightctl"]
 
 [[lean_lib]]
 name = "TheoryOfLight"
+
+[[lean_exe]]
+name = "lightctl"
+root = "TheoryOfLight.IO.Main"

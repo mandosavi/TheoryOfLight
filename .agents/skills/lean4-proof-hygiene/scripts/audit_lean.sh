@@ -71,6 +71,23 @@ import TheoryOfLight
 #print axioms TheoryOfLight.Proofs.VerificationTests.pvr_chart6_mercury_bav
 #print axioms TheoryOfLight.Proofs.VerificationTests.boundary_nakshatra_ashwini_to_bharani
 #print axioms TheoryOfLight.Proofs.VerificationTests.special_aspects_check
+#print axioms TheoryOfLight.Proofs.Engine.dormancy_without_timing
+#print axioms TheoryOfLight.Proofs.Engine.no_dridha_without_potential
+#print axioms TheoryOfLight.Proofs.Engine.no_dridha_even_with_purushartha_if_no_potential
+#print axioms TheoryOfLight.Proofs.Engine.purushartha_preserves_dridha
+#print axioms TheoryOfLight.Proofs.Engine.purushartha_preserves_dormant
+#print axioms TheoryOfLight.Proofs.Engine.strength_monotonicity
+#print axioms TheoryOfLight.Proofs.Engine.tierOfAverage_monotone
+#print axioms TheoryOfLight.Proofs.Engine.mechanism_completeness
+#print axioms TheoryOfLight.Proofs.Engine.conflict_transparency_tie
+#print axioms TheoryOfLight.Proofs.Engine.node_aspects_ashtakavarga_isolation
+#print axioms TheoryOfLight.Proofs.Engine.evaluate_dormant_when_timing_inactive
+#print axioms TheoryOfLight.Proofs.Engine.evaluate_trace_nonempty
+#print axioms TheoryOfLight.Examples.BusinessQuery.business_mercury_rajas
+#print axioms TheoryOfLight.Examples.BusinessQuery.business_saturn_tamas
+#print axioms TheoryOfLight.Examples.BusinessQuery.business_jupiter_sattva
+#print axioms TheoryOfLight.Examples.BusinessQuery.business_dormant_when_inactive
+#print axioms TheoryOfLight.Examples.BusinessQuery.business_guna_conflict_transparent
 EOF
 
 echo "==> AUDIT PASSED"

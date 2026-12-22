@@ -1,0 +1,22 @@
+{
+  "dasha": {
+    "mahadasha": "mercury",
+    "antardasha": "saturn"
+  },
+  "transits": {
+    "saturn": "aquarius",
+    "jupiter": "taurus",
+    "rahu": "pisces",
+    "ketu": "virgo"
+  },
+  "query": {
+    "id": "business_launch_conflict",
+    "label": "Will I start a successful business? (competing Gunas)",
+    "primaryHouses": [7, 10, 11],
+    "karakas": ["mercury", "jupiter", "saturn"],
+    "purushartha": {
+      "effort": "moderate",
+      "consciousAlignment": true
+    }
+  }
+}

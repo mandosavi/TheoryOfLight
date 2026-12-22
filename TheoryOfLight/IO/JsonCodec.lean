@@ -1,0 +1,322 @@
+import Lean.Data.Json
+import TheoryOfLight.Core.Basic
+import TheoryOfLight.Core.Philosophy
+import TheoryOfLight.Core.Provenance
+import TheoryOfLight.Core.Outcome
+import TheoryOfLight.Core.Chart
+import TheoryOfLight.Rules.Ashtakavarga
+import TheoryOfLight.Rules.Mechanisms
+import TheoryOfLight.Engine.Potential
+import TheoryOfLight.Engine.Strength
+import TheoryOfLight.Engine.Timing
+import TheoryOfLight.Engine.Pipeline
+
+/-!
+# JSON Codecs for `lightctl`
+
+Uses Lean 4's built-in `Lean.Data.Json` (zero external dependencies).
+Longitude parser accepts **either**:
+- Exact integer arcseconds: `487800`
+- Friendly DMS object: `{"sign": "leo", "deg": 15, "min": 30, "sec": 0}`
+  (strictly range-checked: `deg ∈ 0..29`, `min ∈ 0..59`, `sec ∈ 0..59`).
+-/
+
+namespace TheoryOfLight.IO.JsonCodec
+
+open Lean (Json ToJson toJson FromJson fromJson?)
+open TheoryOfLight.Core
+open TheoryOfLight.Rules.Ashtakavarga
+open TheoryOfLight.Rules.Mechanisms
+open TheoryOfLight.Engine.Potential
+open TheoryOfLight.Engine.Strength
+open TheoryOfLight.Engine.Timing
+open TheoryOfLight.Engine.Pipeline
+
+/-! ## String Encoders / Decoders for Core Enums -/
+
+def grahaToStr : Graha → String
+  | .sun => "sun" | .moon => "moon" | .mars => "mars" | .mercury => "mercury"
+  | .jupiter => "jupiter" | .venus => "venus" | .saturn => "saturn"
+  | .rahu => "rahu" | .ketu => "ketu"
+
+def grahaOfStr : String → Except String Graha
+  | "sun" => .ok .sun | "moon" => .ok .moon | "mars" => .ok .mars
+  | "mercury" => .ok .mercury | "jupiter" => .ok .jupiter | "venus" => .ok .venus
+  | "saturn" => .ok .saturn | "rahu" => .ok .rahu | "ketu" => .ok .ketu
+  | other => .error s!"Unknown graha '{other}'"
+
+def saptaToStr : SaptaGraha → String
+  | .sun => "sun" | .moon => "moon" | .mars => "mars" | .mercury => "mercury"
+  | .jupiter => "jupiter" | .venus => "venus" | .saturn => "saturn"
+
+def rashiToStr : Rashi → String
+  | .aries => "aries" | .taurus => "taurus" | .gemini => "gemini" | .cancer => "cancer"
+  | .leo => "leo" | .virgo => "virgo" | .libra => "libra" | .scorpio => "scorpio"
+  | .sagittarius => "sagittarius" | .capricorn => "capricorn"
+  | .aquarius => "aquarius" | .pisces => "pisces"
+
+def rashiOfStr : String → Except String Rashi
+  | "aries" => .ok .aries | "taurus" => .ok .taurus | "gemini" => .ok .gemini
+  | "cancer" => .ok .cancer | "leo" => .ok .leo | "virgo" => .ok .virgo
+  | "libra" => .ok .libra | "scorpio" => .ok .scorpio | "sagittarius" => .ok .sagittarius
+  | "capricorn" => .ok .capricorn | "aquarius" => .ok .aquarius | "pisces" => .ok .pisces
+  | other => .error s!"Unknown rashi '{other}'"
+
+def gunaToStr : Guna → String
+  | .sattva => "sattva" | .rajas => "rajas" | .tamas => "tamas"
+
+def tattvaToStr : Tattva → String
+  | .agni => "agni" | .prithvi => "prithvi" | .vayu => "vayu" | .jala => "jala" | .akasha => "akasha"
+
+def modalityToStr : KarmaModality → String
+  | .dormant => "dormant" | .adridha => "adridha" | .dridhaAdridha => "dridha_adridha" | .dridha => "dridha"
+
+def strengthTierToStr : StrengthTier → String
+  | .low => "low" | .moderate => "moderate" | .high => "high"
+
+def effortOfStr : String → Except String EffortLevel
+  | "low" => .ok .low | "moderate" => .ok .moderate | "high" => .ok .high
+  | other => .error s!"Unknown effort level '{other}' (expected low|moderate|high)"
+
+def schoolToStr : School → String
+  | .parashari => "parashari" | .jaimini => "jaimini" | .kp => "kp"
+
+def schoolOfStr : String → Except String School
+  | "parashari" => .ok .parashari | "jaimini" => .ok .jaimini | "kp" => .ok .kp
+  | other => .error s!"Unknown school '{other}'"
+
+def editionToStr : Edition → String
+  | .santhanam1984 => "santhanam1984" | .gcSharma => "gcSharma"
+  | .subrahmanyaSastri => "subrahmanyaSastri"
+  | .traditionalUpanishad => "traditionalUpanishad" | .unspecified => "unspecified"
+
+def editionOfStr : String → Except String Edition
+  | "santhanam1984" => .ok .santhanam1984 | "gcSharma" => .ok .gcSharma
+  | "subrahmanyaSastri" => .ok .subrahmanyaSastri
+  | "traditionalUpanishad" => .ok .traditionalUpanishad | "unspecified" => .ok .unspecified
+  | other => .error s!"Unknown edition '{other}'"
+
+def ayanamsaOfStr : String → Except String Ayanamsa
+  | "lahiri" => .ok .lahiri | "trueCitra" => .ok .trueCitra | "kp" => .ok .kp
+  | "raman" => .ok .raman | "faganBradley" => .ok .faganBradley
+  | "pushyaPaksha" => .ok .pushyaPaksha
+  | other => .error s!"Unknown ayanamsa '{other}'"
+
+def karakaSchemeOfStr : String → Except String KarakaScheme
+  | "sthira" => .ok .sthira | "chara7" => .ok .chara7 | "chara8" => .ok .chara8
+  | other => .error s!"Unknown karakaScheme '{other}'"
+
+def drishtiModelOfStr : String → Except String DrishtiModel
+  | "grahaDrishti" => .ok .grahaDrishti | "rashiDrishti" => .ok .rashiDrishti
+  | other => .error s!"Unknown drishtiModel '{other}'"
+
+def nodeTypeOfStr : String → Except String NodeType
+  | "mean" => .ok .mean | "trueNode" => .ok .trueNode
+  | other => .error s!"Unknown nodeType '{other}'"
+
+def textIdToStr : TextId → String
+  | .bphs => "BPHS" | .brihatJataka => "BrihatJataka" | .phaladeepika => "Phaladeepika"
+  | .jatakaParijata => "JatakaParijata" | .saravali => "Saravali"
+  | .kathaUpanishad => "KathaUpanishad" | .svetasvataraUpanishad => "SvetasvataraUpanishad"
+  | .maitriUpanishad => "MaitriUpanishad" | .chandogyaUpanishad => "ChandogyaUpanishad"
+
+/-! ## Strict Longitude Parser (`arcsec` or `{sign, deg, min, sec}`) -/
+
+def parseArcsec (j : Json) : Except String Arcsec := do
+  match j with
+  | .num n =>
+    if n.exponent != 0 || n.mantissa < 0 then
+      .error "arcsec must be a non-negative integer"
+    else
+      let v := n.mantissa.toNat
+      if h : v < fullCircleArcsec then .ok ⟨v, h⟩
+      else .error s!"arcsec {v} out of range [0, {fullCircleArcsec - 1}]"
+  | .obj _ =>
+    let signStr ← j.getObjValAs? String "sign"
+    let r ← rashiOfStr signStr.toLower
+    let deg ← j.getObjValAs? Nat "deg"
+    let min := (j.getObjValAs? Nat "min").toOption.getD 0
+    let sec := (j.getObjValAs? Nat "sec").toOption.getD 0
+    if deg ≥ 30 then .error s!"deg {deg} out of range [0, 29]"
+    else if min ≥ 60 then .error s!"min {min} out of range [0, 59]"
+    else if sec ≥ 60 then .error s!"sec {sec} out of range [0, 59]"
+    else
+      let total := (r.toFin.val * 30 + deg) * 3600 + min * 60 + sec
+      if h : total < fullCircleArcsec then .ok ⟨total, h⟩
+      else .error s!"computed arcsec {total} out of range"
+  | _ => .error "Expected integer arcsec or {sign, deg, min, sec} object"
+
+/-! ## Input Decoders -/
+
+def parseSchoolConfig (j : Json) : Except String SchoolConfig := do
+  let school       ← schoolOfStr (← j.getObjValAs? String "school")
+  let bphsEdition  ← editionOfStr (← j.getObjValAs? String "bphsEdition")
+  let ayanamsa     ← ayanamsaOfStr (← j.getObjValAs? String "ayanamsa")
+  let karakaScheme ← karakaSchemeOfStr (← j.getObjValAs? String "karakaScheme")
+  let drishtiModel ← drishtiModelOfStr (← j.getObjValAs? String "drishtiModel")
+  let nodeType     ← nodeTypeOfStr (← j.getObjValAs? String "nodeType")
+  let nodeAspects  := (j.getObjValAs? Bool "nodeAspects").toOption.getD false
+  .ok { school, bphsEdition, ayanamsa, karakaScheme, drishtiModel, nodeType, nodeAspects }
+
+def parseLongitudes (j : Json) : Except String (Graha → Arcsec) := do
+  let sun     ← parseArcsec (← j.getObjVal? "sun")
+  let moon    ← parseArcsec (← j.getObjVal? "moon")
+  let mars    ← parseArcsec (← j.getObjVal? "mars")
+  let mercury ← parseArcsec (← j.getObjVal? "mercury")
+  let jupiter ← parseArcsec (← j.getObjVal? "jupiter")
+  let venus   ← parseArcsec (← j.getObjVal? "venus")
+  let saturn  ← parseArcsec (← j.getObjVal? "saturn")
+  let rahu    ← parseArcsec (← j.getObjVal? "rahu")
+  let ketu    ← parseArcsec (← j.getObjVal? "ketu")
+  .ok fun
+    | .sun => sun | .moon => moon | .mars => mars | .mercury => mercury
+    | .jupiter => jupiter | .venus => venus | .saturn => saturn
+    | .rahu => rahu | .ketu => ketu
+
+def parseChart (j : Json) : Except String ChartSnapshot := do
+  let chartId    ← j.getObjValAs? String "chartId"
+  let config     ← parseSchoolConfig (← j.getObjVal? "config")
+  let lagnaLon   ← parseArcsec (← j.getObjVal? "lagna")
+  let longitudes ← parseLongitudes (← j.getObjVal? "longitudes")
+  .ok { chartId, config, lagnaLon, longitudes }
+
+def parseDasha (j : Json) : Except String DashaState := do
+  let m ← grahaOfStr (← j.getObjValAs? String "mahadasha").toLower
+  let a ← grahaOfStr (← j.getObjValAs? String "antardasha").toLower
+  let p ← match j.getObjVal? "pratyantardasha" with
+    | .ok (.str s) => .ok (some (← grahaOfStr s.toLower))
+    | _ => .ok none
+  .ok { mahadasha := m, antardasha := a, pratyantardasha := p }
+
+def parseTransits (j : Json) : Except String TransitSnapshot := do
+  let saturn  ← rashiOfStr (← j.getObjValAs? String "saturn").toLower
+  let jupiter ← rashiOfStr (← j.getObjValAs? String "jupiter").toLower
+  let rahu    ← rashiOfStr (← j.getObjValAs? String "rahu").toLower
+  let ketu    ← rashiOfStr (← j.getObjValAs? String "ketu").toLower
+  .ok { saturn, jupiter, rahu, ketu }
+
+def parseBhava1Based (n : Nat) : Except String Bhava :=
+  if h : 1 ≤ n ∧ n ≤ 12 then .ok ⟨n - 1, by omega⟩
+  else .error s!"House number {n} out of range [1, 12]"
+
+def parseQuery (j : Json) : Except String Query := do
+  let id    ← j.getObjValAs? String "id"
+  let label ← j.getObjValAs? String "label"
+  let rawHouses ← j.getObjValAs? (List Nat) "primaryHouses"
+  let primaryHouses ← rawHouses.mapM parseBhava1Based
+  let rawKarakas ← j.getObjValAs? (List String) "karakas"
+  let karakas ← rawKarakas.mapM (fun s => grahaOfStr s.toLower)
+  let pj ← j.getObjVal? "purushartha"
+  let effort ← effortOfStr (← pj.getObjValAs? String "effort").toLower
+  let consciousAlignment ← pj.getObjValAs? Bool "consciousAlignment"
+  let note := (pj.getObjValAs? String "note").toOption.getD ""
+  .ok { id, label, primaryHouses, karakas, purushartha := { effort, consciousAlignment, note } }
+
+structure EvalBundle where
+  dasha : DashaState
+  transits : TransitSnapshot
+  query : Query
+
+def parseEvalBundle (j : Json) : Except String EvalBundle := do
+  let dasha    ← parseDasha (← j.getObjVal? "dasha")
+  let transits ← parseTransits (← j.getObjVal? "transits")
+  let query    ← parseQuery (← j.getObjVal? "query")
+  .ok { dasha, transits, query }
+
+/-! ## Output Encoders -/
+
+def citationToJson (c : SourceCitation) : Json :=
+  Json.mkObj [
+    ("text",        toJson (textIdToStr c.text)),
+    ("edition",     toJson (editionToStr c.edition)),
+    ("chapter",     toJson c.chapter),
+    ("verse",       toJson c.verse),
+    ("sanskritKey", toJson c.sanskritKey),
+    ("school",      toJson (schoolToStr c.school)),
+    ("disputed",    toJson c.disputed),
+    ("note",        toJson c.note)
+  ]
+
+def ruleStepToJson (s : RuleStep) : Json :=
+  Json.mkObj [
+    ("ruleId",    toJson s.ruleId),
+    ("layer",     toJson s.layer),
+    ("summary",   toJson s.summary),
+    ("cancelled", toJson s.cancelled),
+    ("citation",  citationToJson s.citation)
+  ]
+
+def outcomeToJson {α : Type} (enc : α → Json) : Outcome α → Json
+  | .value v =>
+    Json.mkObj [("status", toJson "value"), ("value", enc v)]
+  | .undefined reason =>
+    Json.mkObj [("status", toJson "undefined"), ("reason", toJson reason)]
+  | .conflict summary cands =>
+    Json.mkObj [("status", toJson "conflict"), ("summary", toJson summary), ("candidates", toJson cands)]
+
+def mechanismToJson (m : MechanismPath) : Json :=
+  Json.mkObj [
+    ("graha",        toJson (grahaToStr m.graha)),
+    ("guna",         toJson (gunaToStr m.guna)),
+    ("tattva",       toJson (tattvaToStr m.tattva)),
+    ("strictTattva", match m.strictTattva with | some t => toJson (tattvaToStr t) | none => Json.null),
+    ("pathway",      toJson m.pathway),
+    ("summary",      toJson m.summary),
+    ("citations",    Json.arr (m.citations.map citationToJson).toArray)
+  ]
+
+def strengthResultToJson (s : StrengthResult) : Json :=
+  Json.mkObj [
+    ("tier",          toJson (strengthTierToStr s.tier)),
+    ("totalBindus",   toJson s.totalBindus),
+    ("averageBindus", toJson s.averageBindus),
+    ("houseScores",   Json.arr (s.houseScores.map (fun p =>
+      Json.mkObj [("house", toJson (p.fst.val + 1)), ("bindus", toJson p.snd)])).toArray)
+  ]
+
+def evalResultToJson (chart : ChartSnapshot) (query : Query) (res : EvaluationResult) : Json :=
+  Json.mkObj [
+    ("chartId",          toJson chart.chartId),
+    ("queryId",          toJson query.id),
+    ("queryLabel",       toJson query.label),
+    ("lagna",            toJson (rashiToStr chart.lagna)),
+    ("baselineModality", outcomeToJson (fun m => toJson (modalityToStr m)) res.baselineModality),
+    ("finalModality",    outcomeToJson (fun m => toJson (modalityToStr m)) res.finalModality),
+    ("dominantGuna",     outcomeToJson (fun g => toJson (gunaToStr g)) res.dominantGuna),
+    ("mechanisms",       outcomeToJson (fun ms => Json.arr (ms.map mechanismToJson).toArray) res.mechanisms),
+    ("potential",        Json.mkObj [
+      ("hasPotential",     toJson res.potential.hasPotential),
+      ("connectionCount",  toJson res.potential.connectionCount),
+      ("houseSigns",       toJson (res.potential.houseSigns.map rashiToStr)),
+      ("houseLords",       toJson (res.potential.houseLords.map grahaToStr)),
+      ("connectedPlanets", toJson (res.potential.connectedPlanets.map grahaToStr))
+    ]),
+    ("strength",         outcomeToJson strengthResultToJson res.strength),
+    ("timing",           Json.mkObj [
+      ("isActive",              toJson res.timing.isActive),
+      ("dashaActive",           toJson res.timing.dashaActive),
+      ("transitActive",         toJson res.timing.transitActive),
+      ("activeDashaDrivers",    toJson (res.timing.activeDashaDrivers.map grahaToStr)),
+      ("activeTransitTriggers", toJson (res.timing.activeTransitTriggers.map grahaToStr))
+    ]),
+    ("trace",            Json.arr (res.trace.steps.map ruleStepToJson).toArray)
+  ]
+
+def savReportToJson (chart : ChartSnapshot) : Json :=
+  let bavObj := Json.mkObj (SaptaGraha.all.map (fun p =>
+    let scores := Rashi.all.map (fun r => bavScore chart p r)
+    (saptaToStr p, Json.mkObj [
+      ("scores", toJson scores),
+      ("total",  toJson (bavChartTotal chart p))
+    ])))
+  let savList := Rashi.all.map (fun r => savScore chart r)
+  Json.mkObj [
+    ("chartId", toJson chart.chartId),
+    ("lagna",   toJson (rashiToStr chart.lagna)),
+    ("signs",   toJson (Rashi.all.map rashiToStr)),
+    ("bav",     bavObj),
+    ("sav",     toJson savList),
+    ("total",   toJson (savChartTotal chart))
+  ]
+
+end TheoryOfLight.IO.JsonCodec

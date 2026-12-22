@@ -1,0 +1,23 @@
+{
+  "dasha": {
+    "mahadasha": "mercury",
+    "antardasha": "venus"
+  },
+  "transits": {
+    "saturn": "aquarius",
+    "jupiter": "taurus",
+    "rahu": "pisces",
+    "ketu": "virgo"
+  },
+  "query": {
+    "id": "business_launch",
+    "label": "Will I start a successful business?",
+    "primaryHouses": [7, 10, 11],
+    "karakas": ["mercury", "jupiter", "saturn"],
+    "purushartha": {
+      "effort": "high",
+      "consciousAlignment": true,
+      "note": "Focused, ethical execution on the business launch"
+    }
+  }
+}

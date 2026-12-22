@@ -100,7 +100,7 @@ theory_of_light/
 │   │   └── SchoolProofs.lean        # School isolation & conflict transparency
 │   ├── IO/
 │   │   ├── JsonCodec.lean       # ChartSnapshot & DerivationTrace JSON codecs
-│   │   └── Main.lean            # `tol-eval` CLI executable
+│   │   └── Main.lean            # `lightctl` CLI executable
 │   └── Examples/
 │       ├── BusinessQuery.lean   # PLAN.md worked example proved via `decide`
 │       └── Fixtures/            # Sample ChartSnapshot JSON files
@@ -155,7 +155,7 @@ theory_of_light/
 - **Exit criterion:** All core meta-theorems compile with zero `sorry` and clean `#print axioms`.
 
 ### Phase 4 — JSON Codecs, CLI & Worked Examples
-- Add `IO/JsonCodec.lean` (using Lean 4's built-in `Lean.Data.Json`) and `IO/Main.lean` (`lake exe tol-eval <chart.json> <query.json>`).
+- Add `IO/JsonCodec.lean` (using Lean 4's built-in `Lean.Data.Json`) and `IO/Main.lean` (`lake exe lightctl eval <chart.json> <query.json>`).
 - Formalize the worked *"Will I start a successful business?"* example from `PLAN.md` (`Examples/BusinessQuery.lean`) with theorems proved via `decide` / `rfl`.
 - Add 3 test fixtures (e.g., matching Mercury/Rajas, Saturn/Tamas, Jupiter/Sattva pathways + 1 dormant-timing case + 1 conflict/cancellation case).
 - **Exit criterion:** CLI evaluates fixture JSON files and outputs structured `{ outcome, tier, mechanism, trace }`.

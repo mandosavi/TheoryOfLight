@@ -1,0 +1,24 @@
+{
+  "chartId": "pvr_integrated_chart6",
+  "config": {
+    "school": "parashari",
+    "bphsEdition": "santhanam1984",
+    "ayanamsa": "lahiri",
+    "karakaScheme": "sthira",
+    "drishtiModel": "grahaDrishti",
+    "nodeType": "mean",
+    "nodeAspects": false
+  },
+  "lagna": { "sign": "virgo", "deg": 15, "min": 0, "sec": 0 },
+  "longitudes": {
+    "sun":     { "sign": "gemini", "deg": 13, "min": 0, "sec": 0 },
+    "moon":    { "sign": "pisces", "deg": 12, "min": 0, "sec": 0 },
+    "mars":    { "sign": "gemini", "deg": 18, "min": 0, "sec": 0 },
+    "mercury": { "sign": "gemini", "deg": 25, "min": 0, "sec": 0 },
+    "jupiter": { "sign": "leo",    "deg": 19, "min": 0, "sec": 0 },
+    "venus":   { "sign": "aries",  "deg": 27, "min": 0, "sec": 0 },
+    "saturn":  { "sign": "leo",    "deg": 26, "min": 0, "sec": 0 },
+    "rahu":    { "sign": "virgo",  "deg": 29, "min": 0, "sec": 0 },
+    "ketu":    { "sign": "pisces", "deg": 29, "min": 0, "sec": 0 }
+  }
+}

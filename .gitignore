@@ -1,4 +1,6 @@
 .lake/
+.venv/
+*.bsp
 build/
 __pycache__/
 *.pyc

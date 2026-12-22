@@ -1,0 +1,23 @@
+{
+  "dasha": {
+    "mahadasha": "mercury",
+    "antardasha": "sun"
+  },
+  "transits": {
+    "saturn": "aquarius",
+    "jupiter": "gemini",
+    "rahu": "pisces",
+    "ketu": "virgo"
+  },
+  "query": {
+    "id": "career_pvr6",
+    "label": "Will my career / intellect / writing succeed?",
+    "primaryHouses": [10, 11, 5],
+    "karakas": ["mercury", "sun", "jupiter"],
+    "purushartha": {
+      "effort": "high",
+      "consciousAlignment": true,
+      "note": "Focused study and ethical execution"
+    }
+  }
+}

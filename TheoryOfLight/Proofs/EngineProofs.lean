@@ -209,4 +209,28 @@ theorem evaluate_trace_nonempty (chart : ChartSnapshot) (dasha : DashaState)
   have htim : (evaluateTiming chart dasha transits query).trace.steps.length = 2 := rfl
   omega
 
+/-- Strictness monotonicity: whenever `doubleTransit` triggers, `eitherSlowPlanet` also triggers. -/
+theorem double_transit_implies_either (chart : ChartSnapshot) (dasha : DashaState)
+    (transits : TransitSnapshot) (query : Query)
+    (hDouble : (evaluateTiming { chart with config := { chart.config with transitRule := .doubleTransit } }
+                  dasha transits query).isActive = true) :
+    (evaluateTiming { chart with config := { chart.config with transitRule := .eitherSlowPlanet } }
+      dasha transits query).isActive = true := by
+  unfold evaluateTiming at hDouble ⊢
+  simp only [Bool.and_eq_true] at hDouble ⊢
+  exact ⟨hDouble.1, by simp only [Bool.or_eq_true]; exact Or.inl hDouble.2.1⟩
+
+/-- Under `doubleTransit`, `transitActive = true` requires BOTH Saturn and Jupiter to trigger. -/
+theorem double_transit_requires_both (chart : ChartSnapshot) (dasha : DashaState)
+    (transits : TransitSnapshot) (query : Query)
+    (hDouble : (evaluateTiming { chart with config := { chart.config with transitRule := .doubleTransit } }
+                  dasha transits query).transitActive = true) :
+    let res := evaluateTiming { chart with config := { chart.config with transitRule := .doubleTransit } }
+                 dasha transits query
+    .saturn ∈ res.activeTransitTriggers ∧ .jupiter ∈ res.activeTransitTriggers := by
+  unfold evaluateTiming at hDouble ⊢
+  simp only [Bool.and_eq_true] at hDouble
+  rw [List.map_map] at hDouble
+  exact ⟨by simp [hDouble.1], by simp [hDouble.2]⟩
+
 end TheoryOfLight.Proofs.Engine

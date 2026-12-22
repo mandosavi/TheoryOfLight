@@ -8,12 +8,14 @@ import TheoryOfLight.Engine.Potential
 /-!
 # Layer 3: Timing Evaluator (The Trigger)
 
-Implements the 3-fold rule (**House + Dasha + Transit**):
+Implements the 3-fold rule (**House + Dasha + Transit**) with explicit `TransitRule`:
 - `dashaActive`: `dasha.mahadasha` OR `dasha.antardasha` is a primary house lord,
   a query karaka, occupies a primary house sign, or casts full *Graha Drishti*
   (respecting `chart.config.nodeAspects`) onto a primary house sign.
-- `transitActive`: slow-moving transiting **Saturn** OR **Jupiter** currently
-  occupies or casts full *Graha Drishti* onto a primary house sign or its lord's natal sign.
+- `transitActive`: controlled explicitly by `chart.config.transitRule`:
+  - `.eitherSlowPlanet`: Saturn **OR** Jupiter hits queried signs/lords (permissive baseline).
+  - `.doubleTransit`: Saturn **AND** Jupiter simultaneously hit queried signs/lords
+    (20th-century K.N. Rao synthesis of Parashari *Gochara*, explicitly flagged `disputed := true`).
 - `isActive := dashaActive && transitActive`.
 -/
 
@@ -25,6 +27,7 @@ open TheoryOfLight.Rules.Vimshottari
 open TheoryOfLight.Engine.Potential
 
 structure TimingResult where
+  transitRule : TransitRule
   dashaActive : Bool
   transitActive : Bool
   isActive : Bool
@@ -41,7 +44,18 @@ def citationGochara : SourceCitation := {
   sanskritKey := "gochara_phala"
   school      := .parashari
   disputed    := true
-  note        := "Slow-transit double-trigger (Saturn/Jupiter) over natal house/lord is a classical Parashari synthesis convention"
+  note        := "Permissive baseline (either Saturn OR Jupiter over natal house/lord); modern synthesis convention"
+}
+
+def citationDoubleTransit : SourceCitation := {
+  text        := .bphs
+  edition     := .santhanam1984
+  chapter     := 66
+  verse       := "36-40"
+  sanskritKey := "gochara_double_transit_synthesis"
+  school      := .parashari
+  disputed    := true
+  note        := "Double Transit (both Saturn AND Jupiter simultaneously) is a 20th-century K.N. Rao synthesis of Parashari Gochara, not a literal single BPHS verse"
 }
 
 private def planetConnectsQuery (chart : ChartSnapshot) (query : Query)
@@ -74,7 +88,10 @@ def evaluateTiming (chart : ChartSnapshot) (dasha : DashaState)
   let jupHits := slowTransitHits chart targetSigns .jupiter transits.jupiter
   let transitTriggers :=
     (if satHits then [.saturn] else []) ++ (if jupHits then [.jupiter] else [])
-  let transitActive := !transitTriggers.isEmpty
+  let rule := chart.config.transitRule
+  let transitActive := match rule with
+    | .eitherSlowPlanet => satHits || jupHits
+    | .doubleTransit    => satHits && jupHits
 
   let isActive := dashaActive && transitActive
 
@@ -86,15 +103,19 @@ def evaluateTiming (chart : ChartSnapshot) (dasha : DashaState)
                 else s!"Active Dasha {repr dasha.mahadasha}/{repr dasha.antardasha} does not connect to queried houses/karakas"
     citation := citationVimshottari
   }
+  let (tRuleId, tCite) := match rule with
+    | .eitherSlowPlanet =>
+      (if transitActive then "L3_GOCHARA_TRIGGERED" else "L3_GOCHARA_INACTIVE", citationGochara)
+    | .doubleTransit =>
+      (if transitActive then "L3_DOUBLE_TRANSIT_TRIGGERED" else "L3_DOUBLE_TRANSIT_INACTIVE", citationDoubleTransit)
   let transitStep : RuleStep := {
-    ruleId   := if transitActive then "L3_GOCHARA_TRIGGERED" else "L3_GOCHARA_INACTIVE"
+    ruleId   := tRuleId
     layer    := "Timing"
-    summary  := if transitActive
-                then s!"Slow transit trigger active from {repr transitTriggers} (Saturn={repr transits.saturn}, Jupiter={repr transits.jupiter})"
-                else s!"Neither transiting Saturn ({repr transits.saturn}) nor Jupiter ({repr transits.jupiter}) triggers queried signs"
-    citation := citationGochara
+    summary  := s!"Rule={repr rule}; triggers={repr transitTriggers} (Saturn={repr transits.saturn} [hit={satHits}], Jupiter={repr transits.jupiter} [hit={jupHits}])"
+    citation := tCite
   }
   {
+    transitRule           := rule
     dashaActive           := dashaActive
     transitActive         := transitActive
     isActive              := isActive

@@ -83,6 +83,8 @@ import TheoryOfLight
 #print axioms TheoryOfLight.Proofs.Engine.node_aspects_ashtakavarga_isolation
 #print axioms TheoryOfLight.Proofs.Engine.evaluate_dormant_when_timing_inactive
 #print axioms TheoryOfLight.Proofs.Engine.evaluate_trace_nonempty
+#print axioms TheoryOfLight.Proofs.Engine.double_transit_implies_either
+#print axioms TheoryOfLight.Proofs.Engine.double_transit_requires_both
 #print axioms TheoryOfLight.Examples.BusinessQuery.business_mercury_rajas
 #print axioms TheoryOfLight.Examples.BusinessQuery.business_saturn_tamas
 #print axioms TheoryOfLight.Examples.BusinessQuery.business_jupiter_sattva

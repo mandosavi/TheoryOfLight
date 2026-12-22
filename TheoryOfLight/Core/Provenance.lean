@@ -64,6 +64,14 @@ inductive NodeType where
   | trueNode
   deriving Repr, DecidableEq, BEq, Inhabited
 
+/-- Explicit Gochara transit triggering rule (never conflate loose OR with strict AND). -/
+inductive TransitRule where
+  /-- Permissive baseline: *either* transiting Saturn *or* Jupiter hits queried signs/lords. -/
+  | eitherSlowPlanet
+  /-- Strict classical synthesis (K.N. Rao Double Transit): *both* Saturn *and* Jupiter must hit simultaneously. -/
+  | doubleTransit
+  deriving Repr, DecidableEq, BEq, Inhabited
+
 /-- Explicit school & calculation configuration attached to every evaluation. -/
 structure SchoolConfig where
   school : School
@@ -75,6 +83,8 @@ structure SchoolConfig where
   /-- Strict BPHS Ch. 26 assigns special aspects only to Mars, Jupiter, Saturn (`false`).
       Modern North Indian Parashari lineages also assign 5/7/9 to Rahu/Ketu (`true`). -/
   nodeAspects : Bool := false
+  /-- Explicit transit-triggering strictness policy (`eitherSlowPlanet` by default for JSON backward compatibility). -/
+  transitRule : TransitRule := .eitherSlowPlanet
   deriving Repr, DecidableEq, BEq, Inhabited
 
 /-- Typed provenance citation attached to every classical rule and trace step. -/

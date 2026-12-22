@@ -228,6 +228,7 @@ def build_chart_json(
     lon: float,
     ayanamsa_name: str = "lahiri",
     node_aspects: bool = False,
+    transit_rule: str = "eitherSlowPlanet",
 ) -> Tuple[Dict[str, object], int, float]:
     lagna_as, longs, ayan = compute_sidereal_positions(ts, eph, birth_utc, lat, lon, ayanamsa_name)
     chart = {
@@ -240,6 +241,7 @@ def build_chart_json(
             "drishtiModel": "grahaDrishti",
             "nodeType": "mean",
             "nodeAspects": node_aspects,
+            "transitRule": transit_rule,
         },
         "lagna": arcsec_to_dms(lagna_as),
         "longitudes": {k: arcsec_to_dms(v) for k, v in longs.items()},
@@ -308,6 +310,7 @@ def main() -> None:
     parser.add_argument("--lat", type=float, required=True, help="Latitude degrees (+N)")
     parser.add_argument("--lon", type=float, required=True, help="Longitude degrees (+E)")
     parser.add_argument("--ayanamsa", default="lahiri", choices=["lahiri", "kp", "raman", "faganBradley"])
+    parser.add_argument("--transit-rule", default="eitherSlowPlanet", choices=["eitherSlowPlanet", "doubleTransit"])
     parser.add_argument("--chart-id", default="generated_chart")
     parser.add_argument("--out-chart", required=True, help="Output chart.json path")
     parser.add_argument("--target-date", help="Optional target date YYYY-MM-DD for query bundle")
@@ -322,7 +325,9 @@ def main() -> None:
 
     ts, eph = load_ephemeris()
     birth_utc = parse_iso_utc(args.date, args.time, args.tz)
-    chart, moon_as, ayan = build_chart_json(args.chart_id, ts, eph, birth_utc, args.lat, args.lon, args.ayanamsa)
+    chart, moon_as, ayan = build_chart_json(
+        args.chart_id, ts, eph, birth_utc, args.lat, args.lon, args.ayanamsa, False, args.transit_rule
+    )
     pathlib.Path(args.out_chart).write_text(json.dumps(chart, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {args.out_chart} (Lagna={chart['lagna']['sign']}, ayanamsa={ayan:.4f}°)")
 

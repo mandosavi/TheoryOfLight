@@ -114,6 +114,15 @@ def nodeTypeOfStr : String → Except String NodeType
   | "mean" => .ok .mean | "trueNode" => .ok .trueNode
   | other => .error s!"Unknown nodeType '{other}'"
 
+def transitRuleToStr : TransitRule → String
+  | .eitherSlowPlanet => "eitherSlowPlanet"
+  | .doubleTransit    => "doubleTransit"
+
+def transitRuleOfStr : String → Except String TransitRule
+  | "eitherSlowPlanet" => .ok .eitherSlowPlanet
+  | "doubleTransit"    => .ok .doubleTransit
+  | other => .error s!"Unknown transitRule '{other}' (expected eitherSlowPlanet|doubleTransit)"
+
 def textIdToStr : TextId → String
   | .bphs => "BPHS" | .brihatJataka => "BrihatJataka" | .phaladeepika => "Phaladeepika"
   | .jatakaParijata => "JatakaParijata" | .saravali => "Saravali"
@@ -156,7 +165,10 @@ def parseSchoolConfig (j : Json) : Except String SchoolConfig := do
   let drishtiModel ← drishtiModelOfStr (← j.getObjValAs? String "drishtiModel")
   let nodeType     ← nodeTypeOfStr (← j.getObjValAs? String "nodeType")
   let nodeAspects  := (j.getObjValAs? Bool "nodeAspects").toOption.getD false
-  .ok { school, bphsEdition, ayanamsa, karakaScheme, drishtiModel, nodeType, nodeAspects }
+  let transitRule  ← match j.getObjVal? "transitRule" with
+    | .ok (.str s) => transitRuleOfStr s
+    | _            => .ok .eitherSlowPlanet
+  .ok { school, bphsEdition, ayanamsa, karakaScheme, drishtiModel, nodeType, nodeAspects, transitRule }
 
 def parseLongitudes (j : Json) : Except String (Graha → Arcsec) := do
   let sun     ← parseArcsec (← j.getObjVal? "sun")
@@ -293,6 +305,7 @@ def evalResultToJson (chart : ChartSnapshot) (query : Query) (res : EvaluationRe
     ]),
     ("strength",         outcomeToJson strengthResultToJson res.strength),
     ("timing",           Json.mkObj [
+      ("transitRule",           toJson (transitRuleToStr res.timing.transitRule)),
       ("isActive",              toJson res.timing.isActive),
       ("dashaActive",           toJson res.timing.dashaActive),
       ("transitActive",         toJson res.timing.transitActive),

@@ -289,6 +289,12 @@ theorem allLineages_ids_nodup :
 theorem lookupLineage_finds_all :
     allLineages.all (fun s => (lookupLineage s.id).isSome) = true := by decide
 
+theorem allUniqueCitations_nodup :
+    allUniqueCitations.Nodup := by decide
+
+theorem allUniqueCitations_nonempty :
+    allUniqueCitations ≠ [] := by decide
+
 theorem kn_rao_policy_accurate :
     knRaoParashari.defaultTransitRule = .doubleTransit ∧
     knRaoParashari.useFocalHouseForTiming = true ∧

@@ -5,7 +5,7 @@ import TheoryOfLight.Rules.Parashari
 import TheoryOfLight.Engine.Pipeline
 
 /-!
-# Worked Example: "Will I Start a Successful Business?" (`PLAN.md`)
+# Worked Example: "Will I Start a Successful Business?"
 
 Kernel-verified end-to-end evaluations covering all 5 key scenarios:
 1. **Mercury / Rajas dominant** (active timing, strong promise)

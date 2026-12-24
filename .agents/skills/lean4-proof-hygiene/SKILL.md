@@ -41,7 +41,7 @@ After any Lean change, run:
 ```bash
 .agents/skills/lean4-proof-hygiene/scripts/audit_lean.sh
 ```
-*(Note: on this machine `lake` accesses `/home/mandosavi/.elan`, so run outside the sandbox when executing `audit_lean.sh`.)*
+*(Note: `lake` accesses `~/.elan`, so run outside a restricted sandbox if needed.)*
 
 Confirm:
 1. `lake build` finishes with **zero errors and zero warnings**.

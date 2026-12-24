@@ -444,4 +444,12 @@ def diffReportToJson (chart : ChartSnapshot) (query : Query) (rep : LineageDiffR
       evalResultToJson { chart with config := e.spec.applyConfig chart.config } query e.result)).toArray)
   ]
 
+def citationsIndexToJson (cs : List SourceCitation) : Json :=
+  let disputedCount := (cs.filter (·.disputed)).length
+  Json.mkObj [
+    ("total",         toJson cs.length),
+    ("disputedCount", toJson disputedCount),
+    ("citations",     Json.arr (cs.map citationToJson).toArray)
+  ]
+
 end TheoryOfLight.IO.JsonCodec

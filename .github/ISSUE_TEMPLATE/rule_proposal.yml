@@ -1,0 +1,57 @@
+name: Jyotish Rule Proposal
+description: Propose a new classical/modern rule, lineage pack, or citation fix (no Lean knowledge required).
+title: "[Rule] "
+labels: ["rule-proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for contributing Jyotish scholarship! You do **not** need to write Lean 4 to propose a rule.
+        Please provide exact primary citations and at least one worked textbook example so maintainers can verify every cell/value.
+
+  - type: input
+    id: summary
+    attributes:
+      label: Rule / Lineage Name
+      placeholder: "e.g., BPHS Ch. 46 Vimshottari Yogini / Jaimini Chara Karakas (7)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: citation
+    attributes:
+      label: Primary Citation (Text, Edition, Chapter, Verse)
+      description: Edition matters — e.g., BPHS Santhanam (1984) vs. G.C. Sharma differ by +1 to +2 chapters.
+      placeholder: |
+        Text: Brihat Parashara Hora Shastra
+        Edition: R. Santhanam (1984)
+        Chapter / Verse: Ch. 66, vv. ...
+        Sanskrit keyphrase: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: second_source
+    attributes:
+      label: Independent Second Source & Dispute Notes
+      description: Are there known recension differences? Mark disputed variants explicitly.
+      placeholder: "Compare with Brihat Jataka Ch. 9, Phaladeepika Ch. 23, or modern teacher's published work."
+    validations:
+      required: false
+
+  - type: textarea
+    id: spec
+    attributes:
+      label: Exact Rule Specification (Table / Logic)
+      description: Paste structured YAML/JSON or a clear table of every case/cell.
+      render: yaml
+    validations:
+      required: true
+
+  - type: textarea
+    id: worked_chart
+    attributes:
+      label: Worked Textbook Example (Per-Sign / Per-Planet Values)
+      description: Grand totals alone can hide canceling typos. Provide exact expected outputs for at least one published chart.
+    validations:
+      required: true

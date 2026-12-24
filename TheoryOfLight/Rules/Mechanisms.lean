@@ -37,7 +37,7 @@ def gunaPathway : Guna → String
   | .rajas  => "Desire & Strategy: networking, negotiation, skill acquisition, commerce, social ambition"
   | .tamas  => "Friction & Detachment: struggle, prolonged endurance, disruption, conflict, or letting go"
 
-/-- Planet-specific nuance for the "how" description (from `PLAN.md`). -/
+/-- Planet-specific nuance for the "how" description. -/
 def grahaMechanismNuance : Graha → String
   | .sun     => "authority, leadership, visibility, institutional backing"
   | .moon    => "public connection, adaptability, intuition, nurturing support"

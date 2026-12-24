@@ -119,6 +119,8 @@ import TheoryOfLight
 #print axioms TheoryOfLight.Proofs.Lineage.bphs_raman_venus_bav_all_12
 #print axioms TheoryOfLight.Proofs.Lineage.allLineages_ids_nodup
 #print axioms TheoryOfLight.Proofs.Lineage.lookupLineage_finds_all
+#print axioms TheoryOfLight.Proofs.Lineage.allUniqueCitations_nodup
+#print axioms TheoryOfLight.Proofs.Lineage.allUniqueCitations_nonempty
 #print axioms TheoryOfLight.Proofs.Lineage.kn_rao_policy_accurate
 #print axioms TheoryOfLight.Proofs.Lineage.focal_house_narrows_timing
 #print axioms TheoryOfLight.Proofs.Lineage.focal_house_fallback_when_none

@@ -11,7 +11,7 @@ description: >-
 
 ## Git Rules
 1. **Default branch:** `main` (always keep tracking `origin/main`).
-2. **Signed commits only:** Always commit with `git commit -S -m "..."` (configured with GPG key `83DF2A2DF7C868824758DA73F6C606B12CFB019A` in `~/.config/git/config`).
+2. **Signed commits only:** Always commit with `git commit -S -m "..."` (using the contributor's configured GPG key in `~/.config/git/config`).
 3. **Verify signature after every commit:**
    ```bash
    git log -1 --show-signature
@@ -30,5 +30,5 @@ description: >-
 - Keep sandbox boundaries minimal: run static file edits and `grep` sandboxed; only run `lake`, `gpg`, `gh`, or `ssh-add` outside the sandbox (those access `~/.elan`, `~/.gnupg`, or the keyring).
 
 ## Licensing Guardrail
-- Repository license is **MIT**.
-- Keep the Lean 4 core 100% pure and free of **AGPL-3.0** dependencies (e.g., do **not** vendor `pyswisseph` / `PyJHora` / Swiss Ephemeris into the core). If adding an optional Python ephemeris adapter later, use MIT/JPL (`jyotishganit` / Skyfield) outside the Lean trust boundary.
+- Repository license is **Apache-2.0** (with `NOTICE` attributing `theory_of_light (lightctl) contributors`).
+- Keep the Lean 4 core 100% pure and free of **AGPL-3.0** dependencies (e.g., do **not** vendor `pyswisseph` / `PyJHora` / Swiss Ephemeris into the core). Optional Python ephemeris adapters live outside the Lean trust boundary using MIT/public-domain stacks (e.g., Skyfield + NASA JPL DE421).

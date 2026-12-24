@@ -58,6 +58,19 @@ def main() -> None:
     assert_eq("kn_rao focalHouse", kn["useFocalHouseForTiming"], True)
     assert_eq("kn_rao nodeAspects=false", kn["defaultNodeAspects"], False)
 
+    print("==> 1b. Citations registry: lightctl citations")
+    pc = run_cli("citations")
+    assert_eq("citations exit", pc.returncode, 0)
+    cit_idx = json.loads(pc.stdout)
+    assert_eq("citations count matches total", len(cit_idx["citations"]), cit_idx["total"])
+    assert cit_idx["total"] > 10, f"Expected >10 unique citations, got {cit_idx['total']}"
+    cit_keys = [json.dumps(c, sort_keys=True) for c in cit_idx["citations"]]
+    assert_eq("citations unique", len(cit_keys), len(set(cit_keys)))
+    actual_disputed = sum(1 for c in cit_idx["citations"] if c["disputed"])
+    assert_eq("disputedCount matches", cit_idx["disputedCount"], actual_disputed)
+    assert cit_idx["disputedCount"] >= 1, "Expected at least one disputed citation"
+    print(f"  OK  {cit_idx['total']} unique citations ({cit_idx['disputedCount']} disputed)")
+
     print("==> 2. SAV across all 4 lineages on B.V. Raman chart (exact recension shifts)")
     expected_sav = {
         "brihat_jataka": [29, 33, 33, 28, 23, 27, 28, 24, 30, 25, 26, 31],

@@ -5,3 +5,9 @@ build/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Local-only planning documents
+PLAN.md
+IMPLEMENTATION_PLAN.md
+FUTURE_IDEAS.md
+ROADMAP.md

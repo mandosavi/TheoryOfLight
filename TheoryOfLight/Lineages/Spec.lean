@@ -3,6 +3,7 @@ import TheoryOfLight.Core.Provenance
 import TheoryOfLight.Rules.Parashari
 import TheoryOfLight.Rules.Ashtakavarga
 import TheoryOfLight.Rules.Vimshottari
+import TheoryOfLight.Rules.Mechanisms
 import TheoryOfLight.Engine.Timing
 
 /-!
@@ -26,6 +27,7 @@ open TheoryOfLight.Core
 open TheoryOfLight.Rules.Parashari
 open TheoryOfLight.Rules.Ashtakavarga
 open TheoryOfLight.Rules.Vimshottari
+open TheoryOfLight.Rules.Mechanisms
 open TheoryOfLight.Engine.Timing
 
 /-- Self-contained, citable specification of a Jyotish lineage/recension. -/
@@ -167,5 +169,36 @@ def allLineages : List LineageSpec :=
 /-- Lookup a lineage pack by its exact string identifier. -/
 def lookupLineage (id : String) : Option LineageSpec :=
   allLineages.find? (fun s => s.id == id)
+
+private def dedupCitations (xs : List SourceCitation) : List SourceCitation :=
+  let rec go (seen acc : List SourceCitation) : List SourceCitation → List SourceCitation
+    | []      => acc.reverse
+    | c :: cs =>
+      if seen.contains c then go seen acc cs
+      else go (c :: seen) (c :: acc) cs
+  go [] [] xs
+
+/-- Complete, deduplicated registry of all `SourceCitation` records across core rules,
+    Upanishadic mappings, timing rules, and registered lineage packs (`lightctl citations`). -/
+def allUniqueCitations : List SourceCitation :=
+  dedupCitations (
+    [ citationLordship
+    , citationDignitySapta
+    , citationDignityNodes
+    , citationGrahaDrishti
+    , citationGuna
+    , citationGunaUpanishad
+    , citationTattvaStrict
+    , citationVimshottari
+    , citationKathaChariot
+    , citationGochara
+    , citationDoubleTransit
+    , citationSav
+    ]
+    ++ SaptaGraha.all.map citationBavBphs
+    ++ SaptaGraha.all.map citationBavBJ
+    ++ SaptaGraha.all.map citationBavPD
+    ++ allLineages.flatMap (·.citations)
+  )
 
 end TheoryOfLight.Lineages

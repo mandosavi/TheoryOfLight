@@ -10,6 +10,7 @@ import TheoryOfLight.IO.JsonCodec
 
 Commands:
 - `lightctl lineages`
+- `lightctl citations`
 - `lightctl eval <chart.json> <query_bundle.json> [--lineage <id>]`
 - `lightctl diff <chart.json> <query_bundle.json> [--lineages id1,id2,...]`
 - `lightctl sav <chart.json> [--lineage <id>]`
@@ -32,6 +33,7 @@ private def usage : String :=
   "lightctl — Theory of Light verified Jyotish CLI (Lean 4.37.0)\n" ++
   "\nUsage:\n" ++
   "  lightctl lineages                                                   List registered lineage packs\n" ++
+  "  lightctl citations                                                  Export deduplicated SourceCitation index as JSON\n" ++
   "  lightctl eval <chart.json> <query_bundle.json> [--lineage <id>]     Run 4-layer engine with DerivationTrace\n" ++
   "  lightctl diff <chart.json> <query_bundle.json> [--lineages a,b,...] Compare outcomes & divergences across lineages\n" ++
   "  lightctl sav <chart.json> [--lineage <id>]                          Compute verified BAV & SAV (total = 337)\n" ++
@@ -121,6 +123,9 @@ def main (args : List String) : IO UInt32 := do
     return 0
   | ["lineages"] =>
     IO.println (Json.arr (allLineages.map lineageSpecToJson).toArray).pretty
+    return 0
+  | ["citations"] =>
+    IO.println (citationsIndexToJson allUniqueCitations).pretty
     return 0
   | "eval" :: rest =>
     match parseCliArgs ["--lineage"] rest with

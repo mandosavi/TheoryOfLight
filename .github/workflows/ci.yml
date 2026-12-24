@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lean Audit, AGPL Guard & CLI Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check license & zero AGPL dependencies
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          agpl_import = re.compile(r"^\s*(?:import|from)\s+(?:swisseph|pyswisseph|sweph|pyjhora|PyJHora|flatlib)\b", re.MULTILINE)
+          agpl_dep = re.compile(r"\b(?:pyswisseph|pyjhora|PyJHora|swisseph|flatlib)\b", re.IGNORECASE)
+          errors = []
+
+          for name in ("lakefile.toml", "lake-manifest.json"):
+              text = pathlib.Path(name).read_text(encoding="utf-8")
+              if agpl_dep.search(text):
+                  errors.append(f"{name}: disallowed AGPL dependency reference")
+
+          for py in pathlib.Path("adapters").rglob("*.py"):
+              text = py.read_text(encoding="utf-8")
+              if agpl_import.search(text):
+                  errors.append(f"{py}: disallowed AGPL import")
+
+          if errors:
+              for e in errors:
+                  print("ERROR:", e, file=sys.stderr)
+              sys.exit(1)
+          print("CLEAN: zero AGPL references in core config and adapters.")
+          PY
+
+      - name: Install pinned Lean toolchain (elan)
+        uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+
+      - name: Build & run Lean proof hygiene audit
+        run: .agents/skills/lean4-proof-hygiene/scripts/audit_lean.sh
+
+      - name: Smoke-check lightctl citations & lineages
+        run: |
+          .lake/build/bin/lightctl lineages | python3 -m json.tool > /dev/null
+          .lake/build/bin/lightctl citations | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          total = data["total"]
+          disputed = data["disputedCount"]
+          assert total > 0 and len(data["citations"]) == total, data
+          print(f"OK: lightctl citations exported {total} unique citations ({disputed} disputed)")
+          '
+
+      - name: Set up Python & MIT Skyfield venv
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache JPL DE421 ephemeris
+        uses: actions/cache@v4
+        with:
+          path: de421.bsp
+          key: jpl-de421-bsp-v1
+
+      - name: Install Skyfield & run differential + P1 edge-case tests
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet skyfield
+          .venv/bin/python tests/differential_check.py
+          .venv/bin/python tests/test_p1_edge_cases.py

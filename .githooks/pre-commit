@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# Fast, index-accurate pre-commit hook for theory_of_light.
+# Checks STAGED content only (via `git show :path`), so unstaged WIP never causes false positives.
+# Enable with: git config core.hooksPath .githooks
+set -euo pipefail
+
+# 1. Conflict markers & whitespace errors on staged diffs
+if ! git diff --cached --check; then
+  echo "pre-commit: ERROR — whitespace or conflict-marker issues found in staged changes." >&2
+  exit 1
+fi
+
+# Collect added/copied/modified staged files (skip deletions)
+mapfile -d '' STAGED_FILES < <(git diff --cached --name-only --diff-filter=ACM -z)
+if [ "${#STAGED_FILES[@]}" -eq 0 ]; then
+  exit 0
+fi
+
+# 2. Block large files (> 1 MB), build artifacts, ephemeris blobs, and private keys
+MAX_BYTES=1048576
+for f in "${STAGED_FILES[@]}"; do
+  case "$f" in
+    *.bsp|*.olean|*.ilean|*.pyc|*.pyo|*.pem|*.key|id_rsa|id_ed25519|.env|.env.*)
+      echo "pre-commit: ERROR — forbidden file staged: $f" >&2
+      exit 1
+      ;;
+  esac
+  size="$(git cat-file -s ":$f")"
+  if [ "$size" -gt "$MAX_BYTES" ]; then
+    echo "pre-commit: ERROR — staged file exceeds 1 MB ($size bytes): $f" >&2
+    exit 1
+  fi
+done
+
+# 3. Secret scan & AGPL dependency guard on staged additions
+if ! python3 - <<'PY'
+import re, subprocess, sys
+
+SECRET_PATTERNS = [
+    ("AWS Access Key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("GitHub Token",   re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b|\bgithub_pat_[A-Za-z0-9_]{22,}\b")),
+    ("Private Key",    re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----")),
+]
+
+AGPL_IMPORT = re.compile(r"^\s*(?:import|from)\s+(?:swisseph|pyswisseph|sweph|pyjhora|PyJHora|flatlib)\b")
+AGPL_DEP    = re.compile(r"\b(?:pyswisseph|pyjhora|PyJHora|swisseph|flatlib)\b", re.IGNORECASE)
+
+diff_text = subprocess.check_output(
+    ["git", "diff", "--cached", "-U0", "--diff-filter=ACM",
+     "--src-prefix=a/", "--dst-prefix=b/", "--no-color", "--no-ext-diff"],
+    text=True,
+    errors="replace",
+)
+
+current_file = ""
+errors = []
+for line in diff_text.splitlines():
+    if line.startswith("+++ b/"):
+        current_file = line[6:]
+        continue
+    if not line.startswith("+") or line.startswith("+++"):
+        continue
+    added = line[1:]
+
+    # Skip markdown docs & skill rules for AGPL prose mentions; still scan them for secrets
+    for label, pat in SECRET_PATTERNS:
+        if pat.search(added):
+            errors.append(f"{current_file}: possible {label} detected")
+
+    if current_file.endswith(".py") and AGPL_IMPORT.search(added):
+        errors.append(f"{current_file}: disallowed AGPL/restricted astrology import: {added.strip()}")
+    elif current_file in ("lakefile.toml", "lake-manifest.json") and AGPL_DEP.search(added):
+        errors.append(f"{current_file}: disallowed AGPL dependency reference: {added.strip()}")
+
+if errors:
+    print("pre-commit: ERROR — policy violations found:", file=sys.stderr)
+    for e in errors:
+        print(f"  - {e}", file=sys.stderr)
+    sys.exit(1)
+PY
+then
+  exit 1
+fi
+
+# 4. Lean 4 forbidden-keyword scan on staged *.lean blobs (comment-stripped)
+LEAN_FILES=()
+JSON_FILES=()
+PY_FILES=()
+for f in "${STAGED_FILES[@]}"; do
+  case "$f" in
+    *.lean) LEAN_FILES+=("$f") ;;
+    *.json) JSON_FILES+=("$f") ;;
+    *.py)   PY_FILES+=("$f") ;;
+  esac
+done
+
+if [ "${#LEAN_FILES[@]}" -gt 0 ]; then
+  if ! python3 - "${LEAN_FILES[@]}" <<'PY'
+import re, subprocess, sys
+
+FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|unsafe|partial)\b|^\s*axiom\b', re.MULTILINE)
+
+def strip_lean_comments(src: str) -> str:
+    out = []
+    i, n, depth = 0, len(src), 0
+    while i < n:
+        if depth == 0 and src[i:i+2] == '--':
+            while i < n and src[i] != '\n':
+                i += 1
+        elif src[i:i+2] == '/-':
+            depth += 1
+            i += 2
+        elif depth > 0 and src[i:i+2] == '-/':
+            depth -= 1
+            i += 2
+        else:
+            if depth == 0:
+                out.append(src[i])
+            elif src[i] == '\n':
+                out.append('\n')
+            i += 1
+    return ''.join(out)
+
+bad = []
+for f in sys.argv[1:]:
+    src = subprocess.check_output(["git", "show", f":{f}"], text=True)
+    cleaned = strip_lean_comments(src)
+    for lineno, line in enumerate(cleaned.splitlines(), 1):
+        if FORBIDDEN.search(line):
+            bad.append(f"{f}:{lineno}: {line.strip()}")
+
+if bad:
+    print("pre-commit: ERROR — forbidden Lean keyword(s) in staged files:", file=sys.stderr)
+    for item in bad:
+        print(f"  - {item}", file=sys.stderr)
+    sys.exit(1)
+PY
+  then
+    exit 1
+  fi
+fi
+
+# 5. JSON syntax validation on staged *.json blobs
+if [ "${#JSON_FILES[@]}" -gt 0 ]; then
+  for f in "${JSON_FILES[@]}"; do
+    if ! git show ":$f" | python3 -m json.tool >/dev/null 2>&1; then
+      echo "pre-commit: ERROR — invalid JSON in staged file: $f" >&2
+      exit 1
+    fi
+  done
+fi
+
+# 6. Python syntax validation on staged *.py blobs (AST parse, no temp files)
+if [ "${#PY_FILES[@]}" -gt 0 ]; then
+  if ! python3 - "${PY_FILES[@]}" <<'PY'
+import ast, subprocess, sys
+
+for f in sys.argv[1:]:
+    src = subprocess.check_output(["git", "show", f":{f}"], text=True)
+    try:
+        ast.parse(src, filename=f)
+    except SyntaxError as exc:
+        print(f"pre-commit: ERROR — Python syntax error in {f}:{exc.lineno}: {exc.msg}", file=sys.stderr)
+        sys.exit(1)
+PY
+  then
+    exit 1
+  fi
+fi
+
+exit 0

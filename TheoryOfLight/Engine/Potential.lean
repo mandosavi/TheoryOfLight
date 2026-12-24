@@ -33,6 +33,18 @@ private def dedupGrahas : List Graha → List Graha
     let rest := dedupGrahas gs
     if rest.contains g then rest else g :: rest
 
+private def dedupBhavas : List Bhava → List Bhava
+  | []      => []
+  | b :: bs =>
+    let rest := dedupBhavas bs
+    if rest.contains b then rest else b :: rest
+
+private def dedupRashis : List Rashi → List Rashi
+  | []      => []
+  | r :: rs =>
+    let rest := dedupRashis rs
+    if rest.contains r then rest else r :: rest
+
 /-- Sign belonging to a 0-based `Bhava` counted from `chart.lagna`. -/
 def signOfHouse (chart : ChartSnapshot) (h : Bhava) : Rashi :=
   advanceRashi chart.lagna h
@@ -41,14 +53,16 @@ def signOfHouse (chart : ChartSnapshot) (h : Bhava) : Rashi :=
 def lordOfHouse (chart : ChartSnapshot) (h : Bhava) : Graha :=
   rashiLord (signOfHouse chart h)
 
-/-- Evaluates Layer 1 (`Potential`) for a natal chart and query. -/
+/-- Evaluates Layer 1 (`Potential`) for a natal chart and query (inputs deduplicated). -/
 def evaluatePotential (chart : ChartSnapshot) (query : Query) : PotentialResult :=
-  let houseSigns := query.primaryHouses.map (signOfHouse chart)
-  let houseLords := dedupGrahas (query.primaryHouses.map (lordOfHouse chart))
+  let uniqueHouses := dedupBhavas query.primaryHouses
+  let uniqueKarakas := dedupGrahas query.karakas
+  let houseSigns := dedupRashis (uniqueHouses.map (signOfHouse chart))
+  let houseLords := dedupGrahas (uniqueHouses.map (lordOfHouse chart))
   let nodeAsp := chart.config.nodeAspects
 
   -- 1. Karakas placed directly inside primary houses
-  let karakasInHouses := query.karakas.filter (fun k => houseSigns.contains (chart.positions k))
+  let karakasInHouses := uniqueKarakas.filter (fun k => houseSigns.contains (chart.positions k))
   let step1 : List RuleStep := karakasInHouses.map (fun k => {
     ruleId   := "L1_KARAKA_IN_HOUSE"
     layer    := "Potential"
@@ -67,7 +81,7 @@ def evaluatePotential (chart : ChartSnapshot) (query : Query) : PotentialResult 
 
   -- 3. House lords conjunct any karaka (same sign)
   let lordKarakaConj := houseLords.filter (fun l =>
-    query.karakas.any (fun k => chart.positions k == chart.positions l))
+    uniqueKarakas.any (fun k => chart.positions k == chart.positions l))
   let step3 : List RuleStep := lordKarakaConj.map (fun l => {
     ruleId   := "L1_LORD_KARAKA_CONJUNCTION"
     layer    := "Potential"
@@ -76,7 +90,7 @@ def evaluatePotential (chart : ChartSnapshot) (query : Query) : PotentialResult 
   })
 
   -- 4. Full Graha Drishti from lords or karakas onto any primary house sign
-  let drivers := dedupGrahas (houseLords ++ query.karakas)
+  let drivers := dedupGrahas (houseLords ++ uniqueKarakas)
   let aspecting := drivers.filter (fun g =>
     houseSigns.any (fun s => castsGrahaDrishti g (chart.positions g) s nodeAsp))
   let step4 : List RuleStep := aspecting.map (fun g => {

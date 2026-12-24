@@ -1,27 +1,45 @@
 import Lean.Data.Json
 import TheoryOfLight.Core.Chart
 import TheoryOfLight.Engine.Pipeline
+import TheoryOfLight.Lineages.Spec
+import TheoryOfLight.Lineages.Diff
 import TheoryOfLight.IO.JsonCodec
 
 /-!
 # `lightctl` — Verified Jyotish CLI
 
 Commands:
-- `lightctl eval <chart.json> <query_bundle.json>`
-- `lightctl sav <chart.json>`
+- `lightctl lineages`
+- `lightctl eval <chart.json> <query_bundle.json> [--lineage <id>]`
+- `lightctl diff <chart.json> <query_bundle.json> [--lineages id1,id2,...]`
+- `lightctl sav <chart.json> [--lineage <id>]`
 - `lightctl help`
+
+Flags may appear before or after positional arguments and accept `--flag val` or `--flag=val`.
+When `--lineage` is omitted on `eval`/`sav`, the default `brihat_jataka_ch9` BAV table is used.
 -/
 
 open Lean (Json)
 open TheoryOfLight.Engine.Pipeline
+open TheoryOfLight.Lineages
+open TheoryOfLight.Lineages.Diff
 open TheoryOfLight.IO.JsonCodec
+
+private def validIdsText : String :=
+  ", ".intercalate (allLineages.map (·.id))
 
 private def usage : String :=
   "lightctl — Theory of Light verified Jyotish CLI (Lean 4.37.0)\n" ++
   "\nUsage:\n" ++
-  "  lightctl eval <chart.json> <query_bundle.json>   Run 4-layer engine with DerivationTrace\n" ++
-  "  lightctl sav <chart.json>                        Compute verified BAV & SAV (total = 337)\n" ++
-  "  lightctl help                                    Show this help message\n"
+  "  lightctl lineages                                                   List registered lineage packs\n" ++
+  "  lightctl eval <chart.json> <query_bundle.json> [--lineage <id>]     Run 4-layer engine with DerivationTrace\n" ++
+  "  lightctl diff <chart.json> <query_bundle.json> [--lineages a,b,...] Compare outcomes & divergences across lineages\n" ++
+  "  lightctl sav <chart.json> [--lineage <id>]                          Compute verified BAV & SAV (total = 337)\n" ++
+  "  lightctl help                                                       Show this help message\n" ++
+  "\nNotes:\n" ++
+  "  Flags accept '--flag val' or '--flag=val' before or after positional args.\n" ++
+  "  Default BAV table when --lineage is omitted: brihat_jataka_ch9 (B.V. Raman parity).\n" ++
+  s!"  Registered lineages: {validIdsText}\n"
 
 private def loadJson (path : String) : IO (Except String Json) := do
   try
@@ -30,34 +48,157 @@ private def loadJson (path : String) : IO (Except String Json) := do
   catch e =>
     return .error s!"Failed to read '{path}': {e}"
 
+private def resolveLineage (id : String) : Except String LineageSpec :=
+  match lookupLineage id with
+  | some spec => .ok spec
+  | none      => .error s!"Unknown lineage '{id}'. Valid lineages: {validIdsText}"
+
+private def findDuplicates (xs : List String) : List String :=
+  let rec go (seen dups : List String) : List String → List String
+    | []      => dups.reverse
+    | x :: rs =>
+      if seen.contains x then
+        go seen (if dups.contains x then dups else x :: dups) rs
+      else
+        go (x :: seen) dups rs
+  go [] [] xs
+
+private def parseLineageList (csv : String) : Except String (List LineageSpec) := do
+  let raw := (csv.splitOn ",").map (fun s => s.trimAscii.toString) |>.filter (fun s => !s.isEmpty)
+  let dups := findDuplicates raw
+  if !dups.isEmpty then
+    .error s!"Duplicate lineage ID(s) in --lineages: {dups}. Each lineage may appear at most once."
+  else if raw.length < 2 then
+    .error s!"--lineages requires at least 2 distinct comma-separated lineage IDs (got '{csv}'). Valid: {validIdsText}"
+  else
+    raw.mapM resolveLineage
+
+private structure ParsedArgs where
+  positionals : List String := []
+  lineage : Option String := none
+  lineages : Option String := none
+
+private def parseCliArgs (allowedFlags : List String) (args : List String) : Except String ParsedArgs :=
+  let rec go (acc : ParsedArgs) : List String → Except String ParsedArgs
+    | [] => .ok { acc with positionals := acc.positionals.reverse }
+    | arg :: rest =>
+      if arg == "--lineage" then
+        if !allowedFlags.contains "--lineage" then
+          .error s!"Flag '--lineage' is not valid for this command"
+        else match rest with
+          | val :: rs =>
+            if acc.lineage.isSome then .error "Flag '--lineage' provided more than once"
+            else go { acc with lineage := some val } rs
+          | [] => .error "Missing argument for '--lineage'"
+      else if arg.startsWith "--lineage=" then
+        if !allowedFlags.contains "--lineage" then
+          .error s!"Flag '--lineage' is not valid for this command"
+        else if acc.lineage.isSome then .error "Flag '--lineage' provided more than once"
+        else go { acc with lineage := some (arg.drop 10).toString } rest
+      else if arg == "--lineages" then
+        if !allowedFlags.contains "--lineages" then
+          .error s!"Flag '--lineages' is not valid for this command"
+        else match rest with
+          | val :: rs =>
+            if acc.lineages.isSome then .error "Flag '--lineages' provided more than once"
+            else go { acc with lineages := some val } rs
+          | [] => .error "Missing argument for '--lineages'"
+      else if arg.startsWith "--lineages=" then
+        if !allowedFlags.contains "--lineages" then
+          .error s!"Flag '--lineages' is not valid for this command"
+        else if acc.lineages.isSome then .error "Flag '--lineages' provided more than once"
+        else go { acc with lineages := some (arg.drop 11).toString } rest
+      else if arg.startsWith "-" then
+        .error s!"Unknown flag '{arg}'"
+      else
+        go { acc with positionals := arg :: acc.positionals } rest
+  go {} args
+
 def main (args : List String) : IO UInt32 := do
   match args with
-  | ["eval", chartPath, bundlePath] =>
-    let cj ← loadJson chartPath
-    let bj ← loadJson bundlePath
-    match cj.bind parseChart, bj.bind parseEvalBundle with
-    | .ok chart, .ok bundle =>
-      let res := evaluate chart bundle.dasha bundle.transits bundle.query
-      IO.println (evalResultToJson chart bundle.query res).pretty
-      return 0
-    | .error e, _ =>
-      IO.eprintln s!"Chart error: {e}"
-      return 1
-    | _, .error e =>
-      IO.eprintln s!"Query bundle error: {e}"
-      return 1
-  | ["sav", chartPath] =>
-    let cj ← loadJson chartPath
-    match cj.bind parseChart with
-    | .ok chart =>
-      IO.println (savReportToJson chart).pretty
-      return 0
-    | .error e =>
-      IO.eprintln s!"Chart error: {e}"
-      return 1
-  | ["help"] | ["--help"] | ["-h"] | [] =>
+  | [] | ["help"] | ["--help"] | ["-h"] =>
     IO.println usage
     return 0
-  | _ =>
-    IO.eprintln usage
+  | ["lineages"] =>
+    IO.println (Json.arr (allLineages.map lineageSpecToJson).toArray).pretty
+    return 0
+  | "eval" :: rest =>
+    match parseCliArgs ["--lineage"] rest with
+    | .error e => IO.eprintln s!"Argument error: {e}"; return 1
+    | .ok parsed =>
+      match parsed.positionals with
+      | [chartPath, bundlePath] =>
+        let specOpt ← match parsed.lineage with
+          | none     => pure (Except.ok none)
+          | some lid => pure ((resolveLineage lid).map some)
+        match specOpt with
+        | .error e => IO.eprintln e; return 1
+        | .ok maybeSpec =>
+          let cj ← loadJson chartPath
+          let bj ← loadJson bundlePath
+          match cj.bind parseChart, bj.bind parseEvalBundle with
+          | .ok chart, .ok bundle =>
+            match maybeSpec with
+            | none =>
+              let res := evaluate chart bundle.dasha bundle.transits bundle.query
+              IO.println (evalResultToJson chart bundle.query res).pretty
+            | some spec =>
+              let res := evaluateWithLineage spec chart bundle.dasha bundle.transits bundle.query
+              IO.println (evalResultToJson { chart with config := spec.applyConfig chart.config } bundle.query res).pretty
+            return 0
+          | .error e, _ => IO.eprintln s!"Chart error: {e}"; return 1
+          | _, .error e => IO.eprintln s!"Query bundle error: {e}"; return 1
+      | _ =>
+        IO.eprintln "Argument error: 'eval' expects <chart.json> <query_bundle.json> [--lineage <id>]"
+        return 1
+  | "diff" :: rest =>
+    match parseCliArgs ["--lineages"] rest with
+    | .error e => IO.eprintln s!"Argument error: {e}"; return 1
+    | .ok parsed =>
+      match parsed.positionals with
+      | [chartPath, bundlePath] =>
+        let specsRes : Except String (List LineageSpec) :=
+          match parsed.lineages with
+          | none     => .ok allLineages
+          | some csv => parseLineageList csv
+        match specsRes with
+        | .error e => IO.eprintln e; return 1
+        | .ok specs =>
+          let cj ← loadJson chartPath
+          let bj ← loadJson bundlePath
+          match cj.bind parseChart, bj.bind parseEvalBundle with
+          | .ok chart, .ok bundle =>
+            let rep := diffLineages specs chart bundle.dasha bundle.transits bundle.query
+            IO.println (diffReportToJson chart bundle.query rep).pretty
+            return 0
+          | .error e, _ => IO.eprintln s!"Chart error: {e}"; return 1
+          | _, .error e => IO.eprintln s!"Query bundle error: {e}"; return 1
+      | _ =>
+        IO.eprintln "Argument error: 'diff' expects <chart.json> <query_bundle.json> [--lineages a,b,...]"
+        return 1
+  | "sav" :: rest =>
+    match parseCliArgs ["--lineage"] rest with
+    | .error e => IO.eprintln s!"Argument error: {e}"; return 1
+    | .ok parsed =>
+      match parsed.positionals with
+      | [chartPath] =>
+        let specOpt ← match parsed.lineage with
+          | none     => pure (Except.ok none)
+          | some lid => pure ((resolveLineage lid).map some)
+        match specOpt with
+        | .error e => IO.eprintln e; return 1
+        | .ok maybeSpec =>
+          let cj ← loadJson chartPath
+          match cj.bind parseChart with
+          | .ok chart =>
+            match maybeSpec with
+            | none      => IO.println (savReportToJson chart).pretty
+            | some spec => IO.println (savReportToJsonWith spec.id spec.bavTableName spec.bavTable chart).pretty
+            return 0
+          | .error e => IO.eprintln s!"Chart error: {e}"; return 1
+      | _ =>
+        IO.eprintln "Argument error: 'sav' expects <chart.json> [--lineage <id>]"
+        return 1
+  | cmd :: _ =>
+    IO.eprintln s!"Unknown command '{cmd}'\n\n{usage}"
     return 1

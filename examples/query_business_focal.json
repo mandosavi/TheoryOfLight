@@ -1,0 +1,23 @@
+{
+  "dasha": {
+    "mahadasha": "mercury",
+    "antardasha": "venus"
+  },
+  "transits": {
+    "saturn": "aquarius",
+    "jupiter": "gemini",
+    "rahu": "pisces",
+    "ketu": "virgo"
+  },
+  "query": {
+    "id": "business_focal_h7",
+    "label": "Will I start a successful business? (focal H7, cross-lineage diff)",
+    "primaryHouses": [7, 10, 11],
+    "focalHouse": 7,
+    "karakas": ["mercury", "jupiter", "saturn"],
+    "purushartha": {
+      "effort": "moderate",
+      "consciousAlignment": true
+    }
+  }
+}

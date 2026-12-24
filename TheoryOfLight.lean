@@ -14,10 +14,14 @@ import TheoryOfLight.Engine.Strength
 import TheoryOfLight.Engine.Timing
 import TheoryOfLight.Engine.Pipeline
 
+import TheoryOfLight.Lineages.Spec
+import TheoryOfLight.Lineages.Diff
+
 import TheoryOfLight.Proofs.CoreProofs
 import TheoryOfLight.Proofs.AshtakavargaProofs
 import TheoryOfLight.Proofs.TimingProofs
 import TheoryOfLight.Proofs.EngineProofs
+import TheoryOfLight.Proofs.LineageProofs
 import TheoryOfLight.Proofs.VerificationTests
 
 import TheoryOfLight.Examples.BusinessQuery

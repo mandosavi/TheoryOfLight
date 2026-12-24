@@ -50,13 +50,26 @@ structure TransitSnapshot where
   ketu : Rashi
   deriving Repr, DecidableEq, Inhabited
 
-/-- Life-area query evaluated by the 4-layer analytical engine. -/
+/-- Life-area query evaluated by the 4-layer analytical engine.
+    - `primaryHouses`: supporting blueprint houses used for Layer 1 (`Potential`) & Layer 2 (`Strength`).
+    - `focalHouse`: optional single focal house used for sharp timing (e.g., `H7` for marriage, `H10` for career)
+      when the active lineage enables `useFocalHouseForTiming`. -/
 structure Query where
   id : String
   label : String
   primaryHouses : List Bhava
   karakas : List Graha
   purushartha : PurusharthaInput
+  focalHouse : Option Bhava := none
   deriving Repr, DecidableEq, Inhabited
+
+/-- Houses inspected by Layer 3 (`Timing`) given whether focal-house narrowing is enabled. -/
+def Query.timingHouses (q : Query) (useFocal : Bool) : List Bhava :=
+  if useFocal then
+    match q.focalHouse with
+    | some fh => [fh]
+    | none    => q.primaryHouses
+  else
+    q.primaryHouses
 
 end TheoryOfLight.Core

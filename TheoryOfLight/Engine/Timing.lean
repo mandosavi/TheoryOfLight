@@ -8,15 +8,12 @@ import TheoryOfLight.Engine.Potential
 /-!
 # Layer 3: Timing Evaluator (The Trigger)
 
-Implements the 3-fold rule (**House + Dasha + Transit**) with explicit `TransitRule`:
-- `dashaActive`: `dasha.mahadasha` OR `dasha.antardasha` is a primary house lord,
-  a query karaka, occupies a primary house sign, or casts full *Graha Drishti*
-  (respecting `chart.config.nodeAspects`) onto a primary house sign.
-- `transitActive`: controlled explicitly by `chart.config.transitRule`:
-  - `.eitherSlowPlanet`: Saturn **OR** Jupiter hits queried signs/lords (permissive baseline).
-  - `.doubleTransit`: Saturn **AND** Jupiter simultaneously hit queried signs/lords
-    (20th-century K.N. Rao synthesis of Parashari *Gochara*, explicitly flagged `disputed := true`).
-- `isActive := dashaActive && transitActive`.
+Implements the 3-fold rule (**House + Dasha + Transit**) with explicit:
+- `chart.config.transitRule`: `eitherSlowPlanet` (OR) vs `doubleTransit` (AND)
+- `useFocalHouse`: when `true` and `query.focalHouse = some fh`, timing checks ONLY `[fh]`
+  and its lord (matching sharp K.N. Rao Double Transit practice); otherwise checks `query.primaryHouses`.
+- Deduplicates `dashaCandidates` so *svabhukti* (`mahadasha == antardasha`) is reported once.
+- Explicitly notes that Gochara checks **Natal Lagna & house lord only** (*Chandra Lagna* not yet checked).
 -/
 
 namespace TheoryOfLight.Engine.Timing
@@ -28,6 +25,8 @@ open TheoryOfLight.Engine.Potential
 
 structure TimingResult where
   transitRule : TransitRule
+  usedFocalHouse : Bool
+  timingHouses : List Bhava
   dashaActive : Bool
   transitActive : Bool
   isActive : Bool
@@ -37,26 +36,38 @@ structure TimingResult where
   deriving Repr, DecidableEq, Inhabited
 
 def citationGochara : SourceCitation := {
-  text        := .bphs
-  edition     := .santhanam1984
-  chapter     := 66
-  verse       := "36-40"
+  text        := .phaladeepika
+  edition     := .subrahmanyaSastri
+  chapter     := 26
+  verse       := "1-30"
   sanskritKey := "gochara_phala"
   school      := .parashari
   disputed    := true
-  note        := "Permissive baseline (either Saturn OR Jupiter over natal house/lord); modern synthesis convention"
+  note        := "Permissive OR baseline (Saturn OR Jupiter over natal house/lord from Lagna only; Chandra Lagna not yet checked)"
 }
 
 def citationDoubleTransit : SourceCitation := {
   text        := .bphs
-  edition     := .santhanam1984
-  chapter     := 66
-  verse       := "36-40"
-  sanskritKey := "gochara_double_transit_synthesis"
+  edition     := .unspecified
+  chapter     := 0
+  verse       := "synthesis"
+  sanskritKey := "kn_rao_double_transit"
   school      := .parashari
   disputed    := true
-  note        := "Double Transit (both Saturn AND Jupiter simultaneously) is a 20th-century K.N. Rao synthesis of Parashari Gochara, not a literal single BPHS verse"
+  note        := "20th-century K.N. Rao synthesis (Saturn AND Jupiter simultaneously from Lagna; not a literal single BPHS verse; Chandra Lagna not yet checked)"
 }
+
+private def dedupGrahas : List Graha → List Graha
+  | []      => []
+  | g :: gs =>
+    let rest := dedupGrahas gs
+    if rest.contains g then rest else g :: rest
+
+private def dedupBhavas : List Bhava → List Bhava
+  | []      => []
+  | b :: bs =>
+    let rest := dedupBhavas bs
+    if rest.contains b then rest else b :: rest
 
 private def planetConnectsQuery (chart : ChartSnapshot) (query : Query)
     (houseSigns : List Rashi) (houseLords : List Graha) (g : Graha) : Bool :=
@@ -72,15 +83,17 @@ private def slowTransitHits (chart : ChartSnapshot) (targetSigns : List Rashi)
   targetSigns.contains transitSign ||
   targetSigns.any (fun s => castsGrahaDrishti planet transitSign s nodeAsp)
 
-/-- Evaluates Layer 3 (`Timing`) for active Dasha and slow-moving Gochara transits. -/
-def evaluateTiming (chart : ChartSnapshot) (dasha : DashaState)
+/-- Parameterized Layer 3 evaluator supporting explicit `useFocalHouse` narrowing. -/
+def evaluateTimingWith (useFocalHouse : Bool) (chart : ChartSnapshot) (dasha : DashaState)
     (transits : TransitSnapshot) (query : Query) : TimingResult :=
-  let houseSigns := query.primaryHouses.map (signOfHouse chart)
-  let houseLords := query.primaryHouses.map (lordOfHouse chart)
+  let tHouses := dedupBhavas (query.timingHouses useFocalHouse)
+  let usedFocal := useFocalHouse && query.focalHouse.isSome
+  let houseSigns := tHouses.map (signOfHouse chart)
+  let houseLords := tHouses.map (lordOfHouse chart)
   let lordNatalSigns := houseLords.map chart.positions
   let targetSigns := houseSigns ++ lordNatalSigns
 
-  let dashaCandidates := [dasha.mahadasha, dasha.antardasha]
+  let dashaCandidates := dedupGrahas [dasha.mahadasha, dasha.antardasha]
   let dashaDrivers := dashaCandidates.filter (planetConnectsQuery chart query houseSigns houseLords)
   let dashaActive := !dashaDrivers.isEmpty
 
@@ -99,8 +112,8 @@ def evaluateTiming (chart : ChartSnapshot) (dasha : DashaState)
     ruleId   := if dashaActive then "L3_DASHA_ACTIVE" else "L3_DASHA_INACTIVE"
     layer    := "Timing"
     summary  := if dashaActive
-                then s!"Active Dasha {repr dasha.mahadasha}/{repr dasha.antardasha} connects via {repr dashaDrivers}"
-                else s!"Active Dasha {repr dasha.mahadasha}/{repr dasha.antardasha} does not connect to queried houses/karakas"
+                then s!"Active Dasha {repr dasha.mahadasha}/{repr dasha.antardasha} connects via {repr dashaDrivers} (houses={tHouses.map (fun h => h.val + 1)})"
+                else s!"Active Dasha {repr dasha.mahadasha}/{repr dasha.antardasha} does not connect to timing houses {tHouses.map (fun h => h.val + 1)} or karakas"
     citation := citationVimshottari
   }
   let (tRuleId, tCite) := match rule with
@@ -111,17 +124,36 @@ def evaluateTiming (chart : ChartSnapshot) (dasha : DashaState)
   let transitStep : RuleStep := {
     ruleId   := tRuleId
     layer    := "Timing"
-    summary  := s!"Rule={repr rule}; triggers={repr transitTriggers} (Saturn={repr transits.saturn} [hit={satHits}], Jupiter={repr transits.jupiter} [hit={jupHits}])"
+    summary  := s!"Rule={repr rule}; usedFocal={usedFocal}; houses={tHouses.map (fun h => h.val + 1)}; triggers={repr transitTriggers} (Saturn={repr transits.saturn} [hit={satHits}], Jupiter={repr transits.jupiter} [hit={jupHits}]; Lagna-only, Chandra Lagna not yet checked)"
     citation := tCite
   }
+  let warnStep : List RuleStep :=
+    match query.focalHouse with
+    | some fh =>
+      if usedFocal && !query.primaryHouses.contains fh then
+        [{
+          ruleId   := "L3_FOCAL_OUTSIDE_PRIMARY_NOTE"
+          layer    := "Timing"
+          summary  := s!"Note: focalHouse H{fh.val + 1} is not listed in primaryHouses — Potential/Strength evaluate primaryHouses while Timing evaluates H{fh.val + 1}"
+          citation := tCite
+        }]
+      else []
+    | none => []
   {
     transitRule           := rule
+    usedFocalHouse        := usedFocal
+    timingHouses          := tHouses
     dashaActive           := dashaActive
     transitActive         := transitActive
     isActive              := isActive
     activeDashaDrivers    := dashaDrivers
     activeTransitTriggers := transitTriggers
-    trace                 := ⟨[dashaStep, transitStep]⟩
+    trace                 := ⟨[dashaStep, transitStep] ++ warnStep⟩
   }
+
+/-- Backward-compatible default Layer 3 evaluator (uses `query.primaryHouses`). -/
+def evaluateTiming (chart : ChartSnapshot) (dasha : DashaState)
+    (transits : TransitSnapshot) (query : Query) : TimingResult :=
+  evaluateTimingWith false chart dasha transits query
 
 end TheoryOfLight.Engine.Timing

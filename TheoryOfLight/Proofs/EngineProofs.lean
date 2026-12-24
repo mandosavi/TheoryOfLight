@@ -175,62 +175,123 @@ theorem conflict_transparency_tie (g1 g2 : Graha)
     | exact absurd rfl hne
     | exact ⟨_, _, rfl⟩
 
-/-- Changing `SchoolConfig.nodeAspects` cannot alter any BAV or SAV Bindu score. -/
+/-- Changing `SchoolConfig.nodeAspects` cannot alter any BAV or SAV Bindu score for any `BavTable`. -/
+theorem node_aspects_ashtakavarga_isolation_with (table : BavTable) (chart : ChartSnapshot) (b : Bool)
+    (p : SaptaGraha) (sign : Rashi) :
+    let chart' : ChartSnapshot := { chart with config := { chart.config with nodeAspects := b } }
+    bavScoreWith table chart' p sign = bavScoreWith table chart p sign ∧
+    savScoreWith table chart' sign = savScoreWith table chart sign :=
+  ⟨rfl, rfl⟩
+
+/-- Changing `SchoolConfig.nodeAspects` cannot alter any default BAV or SAV Bindu score. -/
 theorem node_aspects_ashtakavarga_isolation (chart : ChartSnapshot) (b : Bool)
     (p : SaptaGraha) (sign : Rashi) :
     let chart' : ChartSnapshot := { chart with config := { chart.config with nodeAspects := b } }
     bavScore chart' p sign = bavScore chart p sign ∧
     savScore chart' sign = savScore chart sign :=
-  ⟨rfl, rfl⟩
+  node_aspects_ashtakavarga_isolation_with bavOffsets chart b p sign
 
-/-- End-to-end pipeline guarantee: if Layer 3 timing is inactive and strength is defined,
-    both baseline and final (post-*Purushartha*) modalities are `.value .dormant`. -/
+/-- End-to-end parameterized pipeline guarantee: if Layer 3 timing is inactive and strength is
+    defined, both baseline and final (post-*Purushartha*) modalities are `.value .dormant`. -/
+theorem evaluateWith_dormant_when_timing_inactive (lineageId : String) (table : BavTable)
+    (moonCite savCite : SourceCitation) (useFocalHouse : Bool)
+    (chart : ChartSnapshot) (dasha : DashaState)
+    (transits : TransitSnapshot) (query : Query)
+    (hTiming : (evaluateTimingWith useFocalHouse chart dasha transits query).isActive = false)
+    (hStr : ∃ s, (evaluateStrengthWith table moonCite savCite chart query).outcome = .value s) :
+    (evaluateWith lineageId table moonCite savCite useFocalHouse chart dasha transits query).baselineModality = .value .dormant ∧
+    (evaluateWith lineageId table moonCite savCite useFocalHouse chart dasha transits query).finalModality = .value .dormant := by
+  rcases hStr with ⟨s, hs⟩
+  unfold evaluateWith
+  simp [hs, hTiming, baseModality, applyPurushartha]
+
+/-- Backward-compatible corollary for `evaluate`. -/
 theorem evaluate_dormant_when_timing_inactive (chart : ChartSnapshot) (dasha : DashaState)
     (transits : TransitSnapshot) (query : Query)
     (hTiming : (evaluateTiming chart dasha transits query).isActive = false)
     (hStr : ∃ s, (evaluateStrength chart query).outcome = .value s) :
     (evaluate chart dasha transits query).baselineModality = .value .dormant ∧
-    (evaluate chart dasha transits query).finalModality = .value .dormant := by
-  rcases hStr with ⟨s, hs⟩
-  simp [evaluate, hs, hTiming, baseModality, applyPurushartha]
+    (evaluate chart dasha transits query).finalModality = .value .dormant :=
+  evaluateWith_dormant_when_timing_inactive "default" bavOffsets (citationBavBJ .moon) citationSav
+    false chart dasha transits query hTiming hStr
 
-/-- Every pipeline evaluation emits a non-empty `DerivationTrace`. -/
-theorem evaluate_trace_nonempty (chart : ChartSnapshot) (dasha : DashaState)
+/-- Every parameterized pipeline evaluation emits a non-empty `DerivationTrace`. -/
+theorem evaluateWith_trace_nonempty (lineageId : String) (table : BavTable)
+    (moonCite savCite : SourceCitation) (useFocalHouse : Bool)
+    (chart : ChartSnapshot) (dasha : DashaState)
     (transits : TransitSnapshot) (query : Query) :
-    (evaluate chart dasha transits query).trace.steps ≠ [] := by
+    (evaluateWith lineageId table moonCite savCite useFocalHouse chart dasha transits query).trace.steps ≠ [] := by
   intro hEq
-  have hlen : (evaluate chart dasha transits query).trace.steps.length = 0 := by
+  have hlen : (evaluateWith lineageId table moonCite savCite useFocalHouse chart dasha transits query).trace.steps.length = 0 := by
     rw [hEq]; rfl
   have hge :
-      (evaluateTiming chart dasha transits query).trace.steps.length ≤
-      (evaluate chart dasha transits query).trace.steps.length := by
-    simp only [evaluate, DerivationTrace.append, List.length_append]
+      (evaluateTimingWith useFocalHouse chart dasha transits query).trace.steps.length ≤
+      (evaluateWith lineageId table moonCite savCite useFocalHouse chart dasha transits query).trace.steps.length := by
+    unfold evaluateWith
+    simp only [DerivationTrace.append, List.length_append]
     omega
-  have htim : (evaluateTiming chart dasha transits query).trace.steps.length = 2 := rfl
+  have htim : 2 ≤ (evaluateTimingWith useFocalHouse chart dasha transits query).trace.steps.length := by
+    unfold evaluateTimingWith
+    simp only [List.length_append, List.length_cons, List.length_nil]
+    omega
   omega
 
-/-- Strictness monotonicity: whenever `doubleTransit` triggers, `eitherSlowPlanet` also triggers. -/
+/-- Every default pipeline evaluation emits a non-empty `DerivationTrace`. -/
+theorem evaluate_trace_nonempty (chart : ChartSnapshot) (dasha : DashaState)
+    (transits : TransitSnapshot) (query : Query) :
+    (evaluate chart dasha transits query).trace.steps ≠ [] :=
+  evaluateWith_trace_nonempty "default" bavOffsets (citationBavBJ .moon) citationSav
+    false chart dasha transits query
+
+/-- Strictness monotonicity (parameterized over `useFocalHouse`): whenever `doubleTransit` triggers,
+    `eitherSlowPlanet` also triggers. -/
+theorem double_transit_implies_either_with (useFocalHouse : Bool)
+    (chart : ChartSnapshot) (dasha : DashaState)
+    (transits : TransitSnapshot) (query : Query)
+    (hDouble : (evaluateTimingWith useFocalHouse
+                  { chart with config := { chart.config with transitRule := .doubleTransit } }
+                  dasha transits query).isActive = true) :
+    (evaluateTimingWith useFocalHouse
+      { chart with config := { chart.config with transitRule := .eitherSlowPlanet } }
+      dasha transits query).isActive = true := by
+  unfold evaluateTimingWith at hDouble ⊢
+  simp only [Bool.and_eq_true] at hDouble ⊢
+  exact ⟨hDouble.1, by simp only [Bool.or_eq_true]; exact Or.inl hDouble.2.1⟩
+
+/-- Backward-compatible corollary for `evaluateTiming`. -/
 theorem double_transit_implies_either (chart : ChartSnapshot) (dasha : DashaState)
     (transits : TransitSnapshot) (query : Query)
     (hDouble : (evaluateTiming { chart with config := { chart.config with transitRule := .doubleTransit } }
                   dasha transits query).isActive = true) :
     (evaluateTiming { chart with config := { chart.config with transitRule := .eitherSlowPlanet } }
-      dasha transits query).isActive = true := by
-  unfold evaluateTiming at hDouble ⊢
-  simp only [Bool.and_eq_true] at hDouble ⊢
-  exact ⟨hDouble.1, by simp only [Bool.or_eq_true]; exact Or.inl hDouble.2.1⟩
+      dasha transits query).isActive = true :=
+  double_transit_implies_either_with false chart dasha transits query hDouble
 
-/-- Under `doubleTransit`, `transitActive = true` requires BOTH Saturn and Jupiter to trigger. -/
+/-- Under `doubleTransit` (for any `useFocalHouse`), `transitActive = true` requires BOTH Saturn
+    and Jupiter to trigger. -/
+theorem double_transit_requires_both_with (useFocalHouse : Bool)
+    (chart : ChartSnapshot) (dasha : DashaState)
+    (transits : TransitSnapshot) (query : Query)
+    (hDouble : (evaluateTimingWith useFocalHouse
+                  { chart with config := { chart.config with transitRule := .doubleTransit } }
+                  dasha transits query).transitActive = true) :
+    let res := evaluateTimingWith useFocalHouse
+                 { chart with config := { chart.config with transitRule := .doubleTransit } }
+                 dasha transits query
+    .saturn ∈ res.activeTransitTriggers ∧ .jupiter ∈ res.activeTransitTriggers := by
+  unfold evaluateTimingWith at hDouble ⊢
+  simp only [Bool.and_eq_true] at hDouble
+  rw [List.map_map] at hDouble
+  exact ⟨by simp [hDouble.1], by simp [hDouble.2]⟩
+
+/-- Backward-compatible corollary for `evaluateTiming`. -/
 theorem double_transit_requires_both (chart : ChartSnapshot) (dasha : DashaState)
     (transits : TransitSnapshot) (query : Query)
     (hDouble : (evaluateTiming { chart with config := { chart.config with transitRule := .doubleTransit } }
                   dasha transits query).transitActive = true) :
     let res := evaluateTiming { chart with config := { chart.config with transitRule := .doubleTransit } }
                  dasha transits query
-    .saturn ∈ res.activeTransitTriggers ∧ .jupiter ∈ res.activeTransitTriggers := by
-  unfold evaluateTiming at hDouble ⊢
-  simp only [Bool.and_eq_true] at hDouble
-  rw [List.map_map] at hDouble
-  exact ⟨by simp [hDouble.1], by simp [hDouble.2]⟩
+    .saturn ∈ res.activeTransitTriggers ∧ .jupiter ∈ res.activeTransitTriggers :=
+  double_transit_requires_both_with false chart dasha transits query hDouble
 
 end TheoryOfLight.Proofs.Engine

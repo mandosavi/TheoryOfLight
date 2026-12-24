@@ -269,7 +269,8 @@ def build_bundle_json(
     primary_houses: List[int],
     karakas: List[str],
     effort: str = "moderate",
-    conscious: bool = True,
+    conscious: bool = False,
+    focal_house: int | None = None,
 ) -> Dict[str, object]:
     dasha = compute_vimshottari(birth_utc, moon_arcsec, target_utc)
     _, t_longs, _ = compute_sidereal_positions(ts, eph, target_utc, 0.0, 0.0, ayanamsa_name)
@@ -279,22 +280,25 @@ def build_bundle_json(
         "rahu": SIGNS[(t_longs["rahu"] // 108000) % 12],
         "ketu": SIGNS[(t_longs["ketu"] // 108000) % 12],
     }
+    query_obj: Dict[str, object] = {
+        "id": query_id,
+        "label": query_label,
+        "primaryHouses": primary_houses,
+        "karakas": karakas,
+        "purushartha": {
+            "effort": effort,
+            "consciousAlignment": conscious,
+        },
+    }
+    if focal_house is not None:
+        query_obj["focalHouse"] = focal_house
     return {
         "dasha": {
             "mahadasha": dasha["mahadasha"],
             "antardasha": dasha["antardasha"],
         },
         "transits": transits,
-        "query": {
-            "id": query_id,
-            "label": query_label,
-            "primaryHouses": primary_houses,
-            "karakas": karakas,
-            "purushartha": {
-                "effort": effort,
-                "consciousAlignment": conscious,
-            },
-        },
+        "query": query_obj,
         "_meta": {
             "targetUtc": target_utc.isoformat(),
             **dasha,
@@ -311,6 +315,7 @@ def main() -> None:
     parser.add_argument("--lon", type=float, required=True, help="Longitude degrees (+E)")
     parser.add_argument("--ayanamsa", default="lahiri", choices=["lahiri", "kp", "raman", "faganBradley"])
     parser.add_argument("--transit-rule", default="eitherSlowPlanet", choices=["eitherSlowPlanet", "doubleTransit"])
+    parser.add_argument("--node-aspects", action="store_true", default=False, help="Enable disputed Rahu/Ketu 5/7/9 aspects")
     parser.add_argument("--chart-id", default="generated_chart")
     parser.add_argument("--out-chart", required=True, help="Output chart.json path")
     parser.add_argument("--target-date", help="Optional target date YYYY-MM-DD for query bundle")
@@ -318,6 +323,7 @@ def main() -> None:
     parser.add_argument("--query-id", default="general_query")
     parser.add_argument("--query-label", default="General inquiry")
     parser.add_argument("--houses", default="10,11", help="Comma-separated 1-based houses")
+    parser.add_argument("--focal-house", type=int, default=None, help="Optional 1-based focal house for sharp timing")
     parser.add_argument("--karakas", default="jupiter,saturn", help="Comma-separated karakas")
     parser.add_argument("--effort", default="moderate", choices=["low", "moderate", "high"])
     parser.add_argument("--conscious", action="store_true", default=False)
@@ -326,18 +332,25 @@ def main() -> None:
     ts, eph = load_ephemeris()
     birth_utc = parse_iso_utc(args.date, args.time, args.tz)
     chart, moon_as, ayan = build_chart_json(
-        args.chart_id, ts, eph, birth_utc, args.lat, args.lon, args.ayanamsa, False, args.transit_rule
+        args.chart_id, ts, eph, birth_utc, args.lat, args.lon, args.ayanamsa, args.node_aspects, args.transit_rule
     )
     pathlib.Path(args.out_chart).write_text(json.dumps(chart, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {args.out_chart} (Lagna={chart['lagna']['sign']}, ayanamsa={ayan:.4f}°)")
 
     if args.target_date and args.out_bundle:
         target_utc = parse_iso_utc(args.target_date, "12:00:00", args.tz)
+        if args.focal_house is not None and not (1 <= args.focal_house <= 12):
+            raise SystemExit(f"--focal-house {args.focal_house} out of range [1, 12]")
         houses = [int(h.strip()) for h in args.houses.split(",") if h.strip()]
+        if not houses:
+            raise SystemExit("--houses must specify at least one house in [1, 12]")
+        for h in houses:
+            if not (1 <= h <= 12):
+                raise SystemExit(f"--houses entry {h} out of range [1, 12]")
         karakas = [k.strip().lower() for k in args.karakas.split(",") if k.strip()]
         bundle = build_bundle_json(
             ts, eph, birth_utc, moon_as, target_utc, args.ayanamsa,
-            args.query_id, args.query_label, houses, karakas, args.effort, args.conscious,
+            args.query_id, args.query_label, houses, karakas, args.effort, args.conscious, args.focal_house,
         )
         pathlib.Path(args.out_bundle).write_text(json.dumps(bundle, indent=2) + "\n", encoding="utf-8")
         print(f"Wrote {args.out_bundle} (Dasha={bundle['dasha']['mahadasha']}/{bundle['dasha']['antardasha']})")

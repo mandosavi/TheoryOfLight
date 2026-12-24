@@ -2,28 +2,29 @@ import TheoryOfLight.Core.Basic
 import TheoryOfLight.Core.Philosophy
 import TheoryOfLight.Core.Outcome
 import TheoryOfLight.Core.Chart
+import TheoryOfLight.Rules.Ashtakavarga
 import TheoryOfLight.Rules.Mechanisms
 import TheoryOfLight.Engine.Potential
 import TheoryOfLight.Engine.Strength
 import TheoryOfLight.Engine.Timing
 
 /-!
-# Full 4-Layer Analytical Pipeline
+# Full 4-Layer Analytical Pipeline (Lineage-Parameterized)
 
 Synthesizes:
 1. **Potential** (`Engine.Potential`)
-2. **Strength** (`Engine.Strength`)
-3. **Timing** (`Engine.Timing`)
+2. **Strength** (`Engine.Strength` — accepts any verified `BavTable`)
+3. **Timing** (`Engine.Timing` — accepts `useFocalHouse` + `config.transitRule`)
 4. **Mechanism** (`Rules.Mechanisms`)
 5. **Purushartha** (`FormalisationBoundary` adjustment citing *Katha Upanishad* 1.3.3–4)
-
-Every call returns a complete, inspectable `EvaluationResult` with a full `DerivationTrace`.
 -/
 
 namespace TheoryOfLight.Engine.Pipeline
 
 open TheoryOfLight.Core
 open TheoryOfLight.Rules.Parashari
+open TheoryOfLight.Rules.Ashtakavarga
+open TheoryOfLight.Rules.Vimshottari
 open TheoryOfLight.Rules.Mechanisms
 open TheoryOfLight.Engine.Potential
 open TheoryOfLight.Engine.Strength
@@ -61,6 +62,7 @@ def applyPurushartha (p : PurusharthaInput) (m : KarmaModality) : KarmaModality 
     else .dridhaAdridha
 
 structure EvaluationResult where
+  lineageId : String
   baselineModality : Outcome KarmaModality
   finalModality : Outcome KarmaModality
   dominantGuna : Outcome Guna
@@ -71,12 +73,14 @@ structure EvaluationResult where
   trace : DerivationTrace
   deriving Repr, DecidableEq
 
-/-- Full 4-layer deductive evaluation returning outcome + proof-carrying trace. -/
-def evaluate (chart : ChartSnapshot) (dasha : DashaState)
+/-- Full lineage-parameterized 4-layer deductive evaluation. -/
+def evaluateWith (lineageId : String) (table : BavTable)
+    (moonCite : SourceCitation) (savCite : SourceCitation)
+    (useFocalHouse : Bool) (chart : ChartSnapshot) (dasha : DashaState)
     (transits : TransitSnapshot) (query : Query) : EvaluationResult :=
   let pot := evaluatePotential chart query
-  let str := evaluateStrength chart query
-  let tim := evaluateTiming chart dasha transits query
+  let str := evaluateStrengthWith table moonCite savCite chart query
+  let tim := evaluateTimingWith useFocalHouse chart dasha transits query
 
   -- Mechanism candidates: prefer active Dasha drivers, then connected natal planets, then karakas
   let candidates :=
@@ -141,14 +145,42 @@ def evaluate (chart : ChartSnapshot) (dasha : DashaState)
       }
       (.value b, .value f, [step])
 
+  let metaSteps : List RuleStep :=
+    (if chart.config.school != .parashari then [{
+      ruleId   := "META_UNIMPLEMENTED_SCHOOL"
+      layer    := "Meta"
+      summary  := s!"Note: school={repr chart.config.school} is recorded as metadata only; Parashari rules are currently executed"
+      citation := citationLordship
+    }] else []) ++
+    (if chart.config.karakaScheme != .sthira then [{
+      ruleId   := "META_UNIMPLEMENTED_KARAKA_SCHEME"
+      layer    := "Meta"
+      summary  := s!"Note: karakaScheme={repr chart.config.karakaScheme} is recorded as metadata only; degree-ranked Chara Karakas are not yet computed (query.karakas used)"
+      citation := citationLordship
+    }] else []) ++
+    (if chart.config.drishtiModel != .grahaDrishti then [{
+      ruleId   := "META_UNIMPLEMENTED_DRISHTI_MODEL"
+      layer    := "Meta"
+      summary  := s!"Note: drishtiModel={repr chart.config.drishtiModel} is recorded as metadata only; Graha Drishti is currently executed"
+      citation := citationGrahaDrishti
+    }] else []) ++
+    (if dasha.pratyantardasha.isSome then [{
+      ruleId   := "META_UNIMPLEMENTED_PRATYANTARDASHA"
+      layer    := "Meta"
+      summary  := "Note: pratyantardasha is recorded as metadata only; Layer 3 evaluates mahadasha and antardasha"
+      citation := citationVimshottari
+    }] else [])
+
   let fullTrace :=
-    pot.trace
+    (⟨metaSteps⟩ : DerivationTrace)
+    |>.append pot.trace
     |>.append str.trace
     |>.append tim.trace
     |>.append ⟨mechSteps⟩
     |>.append ⟨purSteps⟩
 
   {
+    lineageId        := lineageId
     baselineModality := baseOut
     finalModality    := finalOut
     dominantGuna     := domGunaOut
@@ -158,5 +190,10 @@ def evaluate (chart : ChartSnapshot) (dasha : DashaState)
     timing           := tim
     trace            := fullTrace
   }
+
+/-- Backward-compatible default evaluator (uses chart config + `bavOffsetsBJ`). -/
+def evaluate (chart : ChartSnapshot) (dasha : DashaState)
+    (transits : TransitSnapshot) (query : Query) : EvaluationResult :=
+  evaluateWith "default" bavOffsets (citationBavBJ .moon) citationSav false chart dasha transits query
 
 end TheoryOfLight.Engine.Pipeline

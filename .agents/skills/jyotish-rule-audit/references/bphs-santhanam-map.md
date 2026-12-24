@@ -17,9 +17,17 @@ Quick verified lookup to stop recurring chapter/verse misattributions.
 | Rahu/Ketu Exaltation & Own Signs | **Ch. 47, vv. 35–36** | Exaltation: **Rahu=Taurus, Ketu=Scorpio**. *Mūlatrikoṇa*: **Gemini/Sagittarius**. Treating Gemini/Sagittarius as exaltation comes from later texts, not BPHS. Own signs: Aquarius/Scorpio (`kenacit`: Virgo/Pisces). |
 | *Ashtakavarga* BAV & SAV tables | **Ch. 66** | All 7 planetary BAV tables live in **Ch. 66** (**not Ch. 66–72**). Ch. 67 = *Trikona Shodhana*, Ch. 68 = *Ekadhipatya Shodhana*, Ch. 69 = *Pinda Sadhana*, Ch. 70 = *Effects*, Ch. 71 = *Longevity*, Ch. 72 = *Samudaya*. Ch. 73 is *Rashmi Phala* (Rays), not Ashtakavarga. |
 
-## Known *Parāśara–Varāhamihira* Ashtakavarga Variants (Mark `disputed := true`)
-- **Moon from Jupiter:** Standard / *Brihat Jataka* 9.2 = `1,4,7,8,10,11,12` vs. *Phaladeepika* 23.4 translation = `1,2,4,7,8,10,11`.
-- **Venus from Mars:** *Brihat Jataka* 9.6 & *Phaladeepika* 23.8 = `3,5,6,9,11,12` vs. alternate BPHS school = `3,4,6,8,11,12`.
+## Known *Parāśara–Varāhamihira–Mantreśvara* Ashtakavarga Variants (Mark `disputed := true`)
+Only **4 cells (3 zero-sum swaps)** differ across the entire 7×8 = 56-cell matrix (every recension preserves `48/49/39/54/56/52/39 = 337`):
+
+| Target ← Contributor | *BPHS* Ch. 66 / PVR | *Brihat Jataka* Ch. 9 (Raman) | *Phaladeepika* Ch. 23 (Katapayadi) |
+|---|---|---|---|
+| **Moon ← Jupiter** | `[1,2,4,7,8,10,11]` | `[1,4,7,8,10,11,12]` | `[1,2,4,7,8,10,11]` (*kauravasajjanasya*) |
+| **Moon ← Moon** | `[1,3,6,7,9,10,11]` (+9) | `[1,3,6,7,10,11]` | `[1,3,6,7,10,11]` (*kalitasānniṣke*) |
+| **Moon ← Mars** | `[2,3,5,6,10,11]` (−9) | `[2,3,5,6,9,10,11]` | `[2,3,5,6,9,10,11]` (*khrīguṇite dhanasya*) |
+| **Venus ← Mars** | `[3,4,6,9,11,12]` (+4) | `[3,5,6,9,11,12]` (+5) | `[3,4,6,9,11,12]` (*lobhastāḷipare*) |
+
+*(Note: `[3,4,6,8,11,12]` has no classical source and was an erroneous typo for `[3,4,6,9,11,12]`. Also note K.N. Rao strictly uses **7 Chara Karakas (`chara7`)**, not `chara8`.)*
 
 ## Verified Worked Regression Charts
 - **B.V. Raman (*Hindu Predictive Astrology*):** Lagna=Aq, Sun=Cn, Moon=Ta, Mars=Le, Mercury=Le, Jupiter=Sc, Venus=Le, Saturn=Ta → SAV = `[29, 33, 33, 28, 23, 27, 28, 24, 30, 25, 26, 31]`; Taurus BAV = `[5, 6, 3, 5, 6, 4, 4]`.

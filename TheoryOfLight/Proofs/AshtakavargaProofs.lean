@@ -99,7 +99,7 @@ theorem bav_score_le_8 (chart : ChartSnapshot) (p : SaptaGraha) (sign : Rashi) :
     (fun c => contributorBindu chart p c sign)
     (by
       intro c _
-      dsimp [contributorBindu]
+      dsimp [contributorBindu, contributorBinduWith]
       split <;> omega)
   exact h
 
@@ -114,13 +114,13 @@ private theorem sum_contains_eq_length (origin : Rashi) (p : SaptaGraha) (c : Co
 /-- Universal per-planet BAV conservation theorem for *every* valid chart snapshot. -/
 theorem chart_bav_total_exact (chart : ChartSnapshot) (p : SaptaGraha) :
     bavChartTotal chart p = expectedBavTotal p := by
-  unfold bavChartTotal bavScore
+  unfold bavChartTotal bavChartTotalWith bavScoreWith
   rw [sumMap_comm]
-  have heq : sumMap Contributor.all (fun c => sumMap Rashi.all (fun r => contributorBindu chart p c r))
+  have heq : sumMap Contributor.all (fun c => sumMap Rashi.all (fun r => contributorBinduWith bavOffsets chart p c r))
            = sumMap Contributor.all (fun c => (bavOffsets p c).length) := by
     congr 1
     funext c
-    unfold contributorBindu
+    unfold contributorBinduWith
     exact sum_contains_eq_length (chart.contributorSign c) p c
   rw [heq]
   exact bav_table_sum_exact p
@@ -146,9 +146,9 @@ theorem sav_score_le_56 (chart : ChartSnapshot) (sign : Rashi) :
 /-- Universal Sarvashtakavarga conservation theorem: **SAV always sums to 337** for every chart! -/
 theorem chart_sav_total_eq_337 (chart : ChartSnapshot) :
     savChartTotal chart = 337 := by
-  unfold savChartTotal savScore
+  unfold savChartTotal savChartTotalWith savScoreWith
   rw [sumMap_comm]
-  have heq : sumMap SaptaGraha.all (fun p => sumMap Rashi.all (fun r => bavScore chart p r))
+  have heq : sumMap SaptaGraha.all (fun p => sumMap Rashi.all (fun r => bavScoreWith bavOffsets chart p r))
            = sumMap SaptaGraha.all expectedBavTotal := by
     congr 1
     funext p

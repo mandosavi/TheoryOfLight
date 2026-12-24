@@ -10,6 +10,8 @@ import TheoryOfLight.Engine.Potential
 import TheoryOfLight.Engine.Strength
 import TheoryOfLight.Engine.Timing
 import TheoryOfLight.Engine.Pipeline
+import TheoryOfLight.Lineages.Spec
+import TheoryOfLight.Lineages.Diff
 
 /-!
 # JSON Codecs for `lightctl`
@@ -31,6 +33,8 @@ open TheoryOfLight.Engine.Potential
 open TheoryOfLight.Engine.Strength
 open TheoryOfLight.Engine.Timing
 open TheoryOfLight.Engine.Pipeline
+open TheoryOfLight.Lineages
+open TheoryOfLight.Lineages.Diff
 
 /-! ## String Encoders / Decoders for Core Enums -/
 
@@ -102,6 +106,9 @@ def ayanamsaOfStr : String → Except String Ayanamsa
   | "pushyaPaksha" => .ok .pushyaPaksha
   | other => .error s!"Unknown ayanamsa '{other}'"
 
+def karakaSchemeToStr : KarakaScheme → String
+  | .sthira => "sthira" | .chara7 => "chara7" | .chara8 => "chara8"
+
 def karakaSchemeOfStr : String → Except String KarakaScheme
   | "sthira" => .ok .sthira | "chara7" => .ok .chara7 | "chara8" => .ok .chara8
   | other => .error s!"Unknown karakaScheme '{other}'"
@@ -131,6 +138,28 @@ def textIdToStr : TextId → String
 
 /-! ## Strict Longitude Parser (`arcsec` or `{sign, deg, min, sec}`) -/
 
+private def parseOptionalNat (j : Json) (field : String) (defaultVal : Nat) : Except String Nat :=
+  match j.getObjVal? field with
+  | .error _ => .ok defaultVal
+  | .ok (.num n) =>
+    if n.exponent != 0 || n.mantissa < 0 then
+      .error s!"{field} must be a non-negative integer"
+    else
+      .ok n.mantissa.toNat
+  | .ok _ => .error s!"{field} must be a non-negative integer"
+
+private def parseOptionalBool (j : Json) (field : String) (defaultVal : Bool) : Except String Bool :=
+  match j.getObjVal? field with
+  | .error _      => .ok defaultVal
+  | .ok (.bool b) => .ok b
+  | .ok _         => .error s!"{field} must be a boolean"
+
+private def parseOptionalString (j : Json) (field : String) (defaultVal : String) : Except String String :=
+  match j.getObjVal? field with
+  | .error _     => .ok defaultVal
+  | .ok (.str s) => .ok s
+  | .ok _        => .error s!"{field} must be a string"
+
 def parseArcsec (j : Json) : Except String Arcsec := do
   match j with
   | .num n =>
@@ -144,8 +173,8 @@ def parseArcsec (j : Json) : Except String Arcsec := do
     let signStr ← j.getObjValAs? String "sign"
     let r ← rashiOfStr signStr.toLower
     let deg ← j.getObjValAs? Nat "deg"
-    let min := (j.getObjValAs? Nat "min").toOption.getD 0
-    let sec := (j.getObjValAs? Nat "sec").toOption.getD 0
+    let min ← parseOptionalNat j "min" 0
+    let sec ← parseOptionalNat j "sec" 0
     if deg ≥ 30 then .error s!"deg {deg} out of range [0, 29]"
     else if min ≥ 60 then .error s!"min {min} out of range [0, 59]"
     else if sec ≥ 60 then .error s!"sec {sec} out of range [0, 59]"
@@ -164,10 +193,11 @@ def parseSchoolConfig (j : Json) : Except String SchoolConfig := do
   let karakaScheme ← karakaSchemeOfStr (← j.getObjValAs? String "karakaScheme")
   let drishtiModel ← drishtiModelOfStr (← j.getObjValAs? String "drishtiModel")
   let nodeType     ← nodeTypeOfStr (← j.getObjValAs? String "nodeType")
-  let nodeAspects  := (j.getObjValAs? Bool "nodeAspects").toOption.getD false
+  let nodeAspects  ← parseOptionalBool j "nodeAspects" false
   let transitRule  ← match j.getObjVal? "transitRule" with
+    | .error _     => .ok .eitherSlowPlanet
     | .ok (.str s) => transitRuleOfStr s
-    | _            => .ok .eitherSlowPlanet
+    | .ok _        => .error "transitRule must be a string (eitherSlowPlanet|doubleTransit)"
   .ok { school, bphsEdition, ayanamsa, karakaScheme, drishtiModel, nodeType, nodeAspects, transitRule }
 
 def parseLongitudes (j : Json) : Except String (Graha → Arcsec) := do
@@ -196,8 +226,10 @@ def parseDasha (j : Json) : Except String DashaState := do
   let m ← grahaOfStr (← j.getObjValAs? String "mahadasha").toLower
   let a ← grahaOfStr (← j.getObjValAs? String "antardasha").toLower
   let p ← match j.getObjVal? "pratyantardasha" with
+    | .error _     => .ok none
+    | .ok .null    => .ok none
     | .ok (.str s) => .ok (some (← grahaOfStr s.toLower))
-    | _ => .ok none
+    | .ok _        => .error "pratyantardasha must be a graha string or null"
   .ok { mahadasha := m, antardasha := a, pratyantardasha := p }
 
 def parseTransits (j : Json) : Except String TransitSnapshot := do
@@ -216,13 +248,24 @@ def parseQuery (j : Json) : Except String Query := do
   let label ← j.getObjValAs? String "label"
   let rawHouses ← j.getObjValAs? (List Nat) "primaryHouses"
   let primaryHouses ← rawHouses.mapM parseBhava1Based
+  let focalHouse ← match j.getObjVal? "focalHouse" with
+    | .ok (.num n) =>
+      if n.exponent != 0 || n.mantissa < 0 then
+        .error "focalHouse: must be an integer in [1, 12]"
+      else
+        match parseBhava1Based n.mantissa.toNat with
+        | .ok bh   => .ok (some bh)
+        | .error e => .error s!"focalHouse: {e}"
+    | .ok .null => .ok none
+    | .ok _     => .error "focalHouse: must be an integer in [1, 12] or null"
+    | .error _  => .ok none
   let rawKarakas ← j.getObjValAs? (List String) "karakas"
   let karakas ← rawKarakas.mapM (fun s => grahaOfStr s.toLower)
   let pj ← j.getObjVal? "purushartha"
   let effort ← effortOfStr (← pj.getObjValAs? String "effort").toLower
   let consciousAlignment ← pj.getObjValAs? Bool "consciousAlignment"
-  let note := (pj.getObjValAs? String "note").toOption.getD ""
-  .ok { id, label, primaryHouses, karakas, purushartha := { effort, consciousAlignment, note } }
+  let note ← parseOptionalString pj "note" ""
+  .ok { id, label, primaryHouses, karakas, purushartha := { effort, consciousAlignment, note }, focalHouse }
 
 structure EvalBundle where
   dasha : DashaState
@@ -286,11 +329,38 @@ def strengthResultToJson (s : StrengthResult) : Json :=
       Json.mkObj [("house", toJson (p.fst.val + 1)), ("bindus", toJson p.snd)])).toArray)
   ]
 
+def ayanamsaToStr : Ayanamsa → String
+  | .lahiri => "lahiri" | .trueCitra => "trueCitra" | .kp => "kp"
+  | .raman => "raman" | .faganBradley => "faganBradley"
+  | .pushyaPaksha => "pushyaPaksha"
+
+def drishtiModelToStr : DrishtiModel → String
+  | .grahaDrishti => "grahaDrishti" | .rashiDrishti => "rashiDrishti"
+
+def nodeTypeToStr : NodeType → String
+  | .mean => "mean" | .trueNode => "trueNode"
+
+def schoolConfigToJson (c : SchoolConfig) : Json :=
+  Json.mkObj [
+    ("school",       toJson (schoolToStr c.school)),
+    ("bphsEdition",  toJson (editionToStr c.bphsEdition)),
+    ("ayanamsa",     toJson (ayanamsaToStr c.ayanamsa)),
+    ("karakaScheme", toJson (karakaSchemeToStr c.karakaScheme)),
+    ("drishtiModel", toJson (drishtiModelToStr c.drishtiModel)),
+    ("nodeType",     toJson (nodeTypeToStr c.nodeType)),
+    ("nodeAspects",  toJson c.nodeAspects),
+    ("transitRule",  toJson (transitRuleToStr c.transitRule))
+  ]
+
 def evalResultToJson (chart : ChartSnapshot) (query : Query) (res : EvaluationResult) : Json :=
   Json.mkObj [
+    ("lineageId",        toJson res.lineageId),
     ("chartId",          toJson chart.chartId),
+    ("effectiveConfig",  schoolConfigToJson chart.config),
     ("queryId",          toJson query.id),
     ("queryLabel",       toJson query.label),
+    ("primaryHouses",    toJson (query.primaryHouses.map (fun h => h.val + 1))),
+    ("focalHouse",       match query.focalHouse with | some h => toJson (h.val + 1) | none => Json.null),
     ("lagna",            toJson (rashiToStr chart.lagna)),
     ("baselineModality", outcomeToJson (fun m => toJson (modalityToStr m)) res.baselineModality),
     ("finalModality",    outcomeToJson (fun m => toJson (modalityToStr m)) res.finalModality),
@@ -306,6 +376,8 @@ def evalResultToJson (chart : ChartSnapshot) (query : Query) (res : EvaluationRe
     ("strength",         outcomeToJson strengthResultToJson res.strength),
     ("timing",           Json.mkObj [
       ("transitRule",           toJson (transitRuleToStr res.timing.transitRule)),
+      ("usedFocalHouse",        toJson res.timing.usedFocalHouse),
+      ("timingHouses",          toJson (res.timing.timingHouses.map (fun h => h.val + 1))),
       ("isActive",              toJson res.timing.isActive),
       ("dashaActive",           toJson res.timing.dashaActive),
       ("transitActive",         toJson res.timing.transitActive),
@@ -315,21 +387,61 @@ def evalResultToJson (chart : ChartSnapshot) (query : Query) (res : EvaluationRe
     ("trace",            Json.arr (res.trace.steps.map ruleStepToJson).toArray)
   ]
 
-def savReportToJson (chart : ChartSnapshot) : Json :=
+def savReportToJsonWith (lineageId : String) (bavTableName : String)
+    (table : BavTable) (chart : ChartSnapshot) : Json :=
   let bavObj := Json.mkObj (SaptaGraha.all.map (fun p =>
-    let scores := Rashi.all.map (fun r => bavScore chart p r)
+    let scores := Rashi.all.map (fun r => bavScoreWith table chart p r)
     (saptaToStr p, Json.mkObj [
       ("scores", toJson scores),
-      ("total",  toJson (bavChartTotal chart p))
+      ("total",  toJson (bavChartTotalWith table chart p))
     ])))
-  let savList := Rashi.all.map (fun r => savScore chart r)
+  let savList := Rashi.all.map (fun r => savScoreWith table chart r)
   Json.mkObj [
-    ("chartId", toJson chart.chartId),
-    ("lagna",   toJson (rashiToStr chart.lagna)),
-    ("signs",   toJson (Rashi.all.map rashiToStr)),
-    ("bav",     bavObj),
-    ("sav",     toJson savList),
-    ("total",   toJson (savChartTotal chart))
+    ("lineageId",    toJson lineageId),
+    ("bavTableName", toJson bavTableName),
+    ("chartId",      toJson chart.chartId),
+    ("lagna",        toJson (rashiToStr chart.lagna)),
+    ("signs",        toJson (Rashi.all.map rashiToStr)),
+    ("bav",          bavObj),
+    ("sav",          toJson savList),
+    ("total",        toJson (savChartTotalWith table chart))
+  ]
+
+def savReportToJson (chart : ChartSnapshot) : Json :=
+  savReportToJsonWith "default" "brihat_jataka_ch9" bavOffsets chart
+
+def lineageSpecToJson (spec : LineageSpec) : Json :=
+  Json.mkObj [
+    ("id",                     toJson spec.id),
+    ("name",                   toJson spec.name),
+    ("description",            toJson spec.description),
+    ("bavTableName",           toJson spec.bavTableName),
+    ("useFocalHouseForTiming", toJson spec.useFocalHouseForTiming),
+    ("defaultKarakaScheme",    toJson (karakaSchemeToStr spec.defaultKarakaScheme)),
+    ("defaultNodeAspects",     toJson spec.defaultNodeAspects),
+    ("defaultTransitRule",     toJson (transitRuleToStr spec.defaultTransitRule)),
+    ("divergences",            toJson spec.divergences),
+    ("citations",              Json.arr (spec.citations.map citationToJson).toArray)
+  ]
+
+def divergenceItemToJson (d : DivergenceItem) : Json :=
+  Json.mkObj [
+    ("dimension", toJson d.dimension),
+    ("values",    Json.mkObj (d.values.map (fun p => (p.fst, toJson p.snd)))),
+    ("causes",    toJson d.causes),
+    ("citations", Json.arr (d.citations.map citationToJson).toArray)
+  ]
+
+def diffReportToJson (chart : ChartSnapshot) (query : Query) (rep : LineageDiffReport) : Json :=
+  Json.mkObj [
+    ("chartId",     toJson chart.chartId),
+    ("queryId",     toJson query.id),
+    ("queryLabel",  toJson query.label),
+    ("lineageIds",  toJson rep.lineageIds),
+    ("allAgree",    toJson rep.allAgree),
+    ("divergences", Json.arr (rep.divergences.map divergenceItemToJson).toArray),
+    ("entries",     Json.arr (rep.entries.map (fun e =>
+      evalResultToJson { chart with config := e.spec.applyConfig chart.config } query e.result)).toArray)
   ]
 
 end TheoryOfLight.IO.JsonCodec

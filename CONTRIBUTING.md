@@ -23,8 +23,8 @@ Maintainers and Lean contributors can then formalize the proposal with full prov
 ### Setup
 
 ```bash
-git clone https://github.com/mandosavi/theoryOfLight.git
-cd theoryOfLight
+git clone https://github.com/mandosavi/TheoryOfLight.git
+cd TheoryOfLight
 git config core.hooksPath .githooks
 lake build
 ```

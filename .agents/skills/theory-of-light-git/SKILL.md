@@ -2,12 +2,12 @@
 name: theory-of-light-git
 description: >-
   Use this skill whenever committing, pushing, managing branches, creating repos,
-  or installing Lean/dev tools for theoryOfLight on this Arch/Omarchy machine.
+  or installing Lean/dev tools for TheoryOfLight on this Arch/Omarchy machine.
   Enforces GPG-signed commits on main, SSH-only GitHub pushes, and Omarchy AUR
   packaging conventions.
 ---
 
-# Repository Git & Environment Workflow (`theoryOfLight`)
+# Repository Git & Environment Workflow (`TheoryOfLight`)
 
 ## Git Rules
 1. **Default branch:** `main` (always keep tracking `origin/main`).
@@ -18,7 +18,7 @@ description: >-
    ```
    Confirm `Good signature` appears before pushing or reporting done.
 4. **SSH only for GitHub remotes:**
-   - Remote: `origin` → `git@github.com:mandosavi/theoryOfLight.git`.
+   - Remote: `origin` → `git@github.com:mandosavi/TheoryOfLight.git`.
    - **Never** switch to or push via HTTPS fallback (`gh auth git-credential`, etc.) — the user explicitly prefers SSH.
    - Check `ssh-add -l` before pushing from an agent shell. If no agent socket is available or the key prompts for a passphrase, **stop cleanly** and give the user `git push -u origin main` (or `git push`) to run in their own terminal. Never ask for or handle passphrases.
 

@@ -2,7 +2,7 @@
 
 > A Mathlib-free **Lean 4.37.0** proof-carrying Jyotish (Vedic astrology) rule engine and CLI — every computation is integer-exact, cited to primary texts, transparent about conflicting lineages, and backed by kernel-checked theorems with zero `sorry`, zero `native_decide`, and zero custom axioms.
 
-[![CI](https://github.com/mandosavi/theoryOfLight/actions/workflows/ci.yml/badge.svg)](https://github.com/mandosavi/theoryOfLight/actions/workflows/ci.yml)
+[![CI](https://github.com/mandosavi/TheoryOfLight/actions/workflows/ci.yml/badge.svg)](https://github.com/mandosavi/TheoryOfLight/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 ---
@@ -52,8 +52,8 @@ Most astrology software silently mixes incompatible classical recensions, hides 
 ### Build & Run
 
 ```bash
-git clone https://github.com/mandosavi/theoryOfLight.git
-cd theoryOfLight
+git clone https://github.com/mandosavi/TheoryOfLight.git
+cd TheoryOfLight
 lake build
 ```
 

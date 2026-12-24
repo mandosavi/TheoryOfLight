@@ -93,7 +93,14 @@ def evaluateTimingWith (useFocalHouse : Bool) (chart : ChartSnapshot) (dasha : D
   let lordNatalSigns := houseLords.map chart.positions
   let targetSigns := houseSigns ++ lordNatalSigns
 
-  let dashaCandidates := dedupGrahas [dasha.mahadasha, dasha.antardasha]
+  let rawDasha :=
+    if chart.config.usePratyantardasha then
+      match dasha.pratyantardasha with
+      | some pd => [dasha.mahadasha, dasha.antardasha, pd]
+      | none    => [dasha.mahadasha, dasha.antardasha]
+    else
+      [dasha.mahadasha, dasha.antardasha]
+  let dashaCandidates := dedupGrahas rawDasha
   let dashaDrivers := dashaCandidates.filter (planetConnectsQuery chart query houseSigns houseLords)
   let dashaActive := !dashaDrivers.isEmpty
 
@@ -108,12 +115,27 @@ def evaluateTimingWith (useFocalHouse : Bool) (chart : ChartSnapshot) (dasha : D
 
   let isActive := dashaActive && transitActive
 
+  let pdLabel :=
+    if chart.config.usePratyantardasha then
+      match dasha.pratyantardasha with
+      | some pd => s!"/{repr pd}"
+      | none    => ""
+    else ""
+  let pdMissingNote : List RuleStep :=
+    if chart.config.usePratyantardasha && dasha.pratyantardasha.isNone then
+      [{
+        ruleId   := "L3_PD_REQUESTED_BUT_MISSING"
+        layer    := "Timing"
+        summary  := "Note: usePratyantardasha=true but no pratyantardasha was supplied (supply dashaInput or dasha.pratyantardasha); evaluated MD/AD only"
+        citation := citationVimshottari
+      }]
+    else []
   let dashaStep : RuleStep := {
     ruleId   := if dashaActive then "L3_DASHA_ACTIVE" else "L3_DASHA_INACTIVE"
     layer    := "Timing"
     summary  := if dashaActive
-                then s!"Active Dasha {repr dasha.mahadasha}/{repr dasha.antardasha} connects via {repr dashaDrivers} (houses={tHouses.map (fun h => h.val + 1)})"
-                else s!"Active Dasha {repr dasha.mahadasha}/{repr dasha.antardasha} does not connect to timing houses {tHouses.map (fun h => h.val + 1)} or karakas"
+                then s!"Active Dasha {repr dasha.mahadasha}/{repr dasha.antardasha}{pdLabel} connects via {repr dashaDrivers} (houses={tHouses.map (fun h => h.val + 1)})"
+                else s!"Active Dasha {repr dasha.mahadasha}/{repr dasha.antardasha}{pdLabel} does not connect to timing houses {tHouses.map (fun h => h.val + 1)} or karakas"
     citation := citationVimshottari
   }
   let (tRuleId, tCite) := match rule with
@@ -148,7 +170,7 @@ def evaluateTimingWith (useFocalHouse : Bool) (chart : ChartSnapshot) (dasha : D
     isActive              := isActive
     activeDashaDrivers    := dashaDrivers
     activeTransitTriggers := transitTriggers
-    trace                 := ⟨[dashaStep, transitStep] ++ warnStep⟩
+    trace                 := ⟨[dashaStep, transitStep] ++ pdMissingNote ++ warnStep⟩
   }
 
 /-- Backward-compatible default Layer 3 evaluator (uses `query.primaryHouses`). -/

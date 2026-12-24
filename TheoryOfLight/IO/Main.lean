@@ -79,14 +79,6 @@ private def parseLineageList (csv : String) : Except String (List LineageSpec) :
   else
     raw.mapM resolveLineage
 
-private def parseBasis (raw : String) : Except String DashaYearBasis :=
-  match raw.toLower with
-  | "gregorian" | "gregorian_365.2425" => .ok .gregorian365_2425
-  | "julian"    | "julian_365.25"      => .ok .julian365_25
-  | "sidereal"  | "sidereal_365.256363" => .ok .sidereal365_256363
-  | "savana"    | "savana360" | "savana_360" => .ok .savana360
-  | s => .error s!"Unknown dasha year basis '{s}'. Valid: gregorian (gregorian_365.2425), julian (julian_365.25), sidereal (sidereal_365.256363), savana / savana360 (savana_360)"
-
 private def parseStrictNat (s : String) : Option Nat :=
   if !s.isEmpty && s.all Char.isDigit then s.toNat? else none
 
@@ -190,13 +182,16 @@ def main (args : List String) : IO UInt32 := do
           let bj ← loadJson bundlePath
           match cj.bind parseChart, bj.bind parseEvalBundle with
           | .ok chart, .ok bundle =>
+            let (dasha, derivedSteps) := resolveDashaSource chart bundle.dashaSource
             match maybeSpec with
             | none =>
-              let res := evaluate chart bundle.dasha bundle.transits bundle.query
-              IO.println (evalResultToJson chart bundle.query res).pretty
+              let res := evaluate chart dasha bundle.transits bundle.query
+              let res' := if derivedSteps.isEmpty then res else { res with trace := ⟨derivedSteps ++ res.trace.steps⟩ }
+              IO.println (evalResultToJson chart bundle.query res').pretty
             | some spec =>
-              let res := evaluateWithLineage spec chart bundle.dasha bundle.transits bundle.query
-              IO.println (evalResultToJson { chart with config := spec.applyConfig chart.config } bundle.query res).pretty
+              let res := evaluateWithLineage spec chart dasha bundle.transits bundle.query
+              let res' := if derivedSteps.isEmpty then res else { res with trace := ⟨derivedSteps ++ res.trace.steps⟩ }
+              IO.println (evalResultToJson { chart with config := spec.applyConfig chart.config } bundle.query res').pretty
             return 0
           | .error e, _ => IO.eprintln s!"Chart error: {e}"; return 1
           | _, .error e => IO.eprintln s!"Query bundle error: {e}"; return 1
@@ -220,8 +215,13 @@ def main (args : List String) : IO UInt32 := do
           let bj ← loadJson bundlePath
           match cj.bind parseChart, bj.bind parseEvalBundle with
           | .ok chart, .ok bundle =>
-            let rep := diffLineages specs chart bundle.dasha bundle.transits bundle.query
-            IO.println (diffReportToJson chart bundle.query rep).pretty
+            let (dasha, derivedSteps) := resolveDashaSource chart bundle.dashaSource
+            let rep := diffLineages specs chart dasha bundle.transits bundle.query
+            let rep' :=
+              if derivedSteps.isEmpty then rep
+              else { rep with entries := rep.entries.map (fun e =>
+                { e with result := { e.result with trace := ⟨derivedSteps ++ e.result.trace.steps⟩ } }) }
+            IO.println (diffReportToJson chart bundle.query rep').pretty
             return 0
           | .error e, _ => IO.eprintln s!"Chart error: {e}"; return 1
           | _, .error e => IO.eprintln s!"Query bundle error: {e}"; return 1
@@ -265,7 +265,7 @@ def main (args : List String) : IO UInt32 := do
           let basisRes : Except String DashaYearBasis :=
             match parsed.basis with
             | none   => .ok .gregorian365_2425
-            | some b => parseBasis b
+            | some b => dashaYearBasisOfStr b
           match basisRes with
           | .error e => IO.eprintln s!"Argument error: {e}"; return 1
           | .ok basis =>

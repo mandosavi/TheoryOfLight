@@ -164,10 +164,10 @@ def evaluateWith (lineageId : String) (table : BavTable)
       summary  := s!"Note: drishtiModel={repr chart.config.drishtiModel} is recorded as metadata only; Graha Drishti is currently executed"
       citation := citationGrahaDrishti
     }] else []) ++
-    (if dasha.pratyantardasha.isSome then [{
+    (if dasha.pratyantardasha.isSome && !chart.config.usePratyantardasha then [{
       ruleId   := "META_UNIMPLEMENTED_PRATYANTARDASHA"
       layer    := "Meta"
-      summary  := "Note: pratyantardasha is recorded as metadata only; Layer 3 evaluates mahadasha and antardasha"
+      summary  := "Note: pratyantardasha is recorded as metadata only (usePratyantardasha=false); Layer 3 evaluates mahadasha and antardasha"
       citation := citationVimshottari
     }] else [])
 

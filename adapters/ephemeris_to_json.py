@@ -271,8 +271,12 @@ def build_bundle_json(
     effort: str = "moderate",
     conscious: bool = False,
     focal_house: int | None = None,
+    use_dasha_input: bool = True,
+    dasha_basis: str = "gregorian",
 ) -> Dict[str, object]:
-    dasha = compute_vimshottari(birth_utc, moon_arcsec, target_utc)
+    elapsed_sec = int(round((target_utc - birth_utc).total_seconds()))
+    if elapsed_sec < 0:
+        raise ValueError("Target date precedes birth date")
     _, t_longs, _ = compute_sidereal_positions(ts, eph, target_utc, 0.0, 0.0, ayanamsa_name)
     transits = {
         "saturn": SIGNS[(t_longs["saturn"] // 108000) % 12],
@@ -292,18 +296,27 @@ def build_bundle_json(
     }
     if focal_house is not None:
         query_obj["focalHouse"] = focal_house
-    return {
-        "dasha": {
-            "mahadasha": dasha["mahadasha"],
-            "antardasha": dasha["antardasha"],
-        },
+    bundle: Dict[str, object] = {
         "transits": transits,
         "query": query_obj,
         "_meta": {
             "targetUtc": target_utc.isoformat(),
-            **dasha,
+            "elapsedSeconds": elapsed_sec,
         },
     }
+    if use_dasha_input:
+        bundle["dashaInput"] = {
+            "elapsedSeconds": elapsed_sec,
+            "basis": dasha_basis,
+        }
+    else:
+        dasha = compute_vimshottari(birth_utc, moon_arcsec, target_utc)
+        bundle["dasha"] = {
+            "mahadasha": dasha["mahadasha"],
+            "antardasha": dasha["antardasha"],
+        }
+        bundle["_meta"].update(dasha)
+    return bundle
 
 
 def main() -> None:
@@ -327,6 +340,7 @@ def main() -> None:
     parser.add_argument("--karakas", default="jupiter,saturn", help="Comma-separated karakas")
     parser.add_argument("--effort", default="moderate", choices=["low", "moderate", "high"])
     parser.add_argument("--conscious", action="store_true", default=False)
+    parser.add_argument("--dasha-basis", default="gregorian", choices=["gregorian", "julian", "sidereal", "savana", "savana360"])
     args = parser.parse_args()
 
     ts, eph = load_ephemeris()
@@ -351,9 +365,14 @@ def main() -> None:
         bundle = build_bundle_json(
             ts, eph, birth_utc, moon_as, target_utc, args.ayanamsa,
             args.query_id, args.query_label, houses, karakas, args.effort, args.conscious, args.focal_house,
+            dasha_basis=args.dasha_basis,
         )
         pathlib.Path(args.out_bundle).write_text(json.dumps(bundle, indent=2) + "\n", encoding="utf-8")
-        print(f"Wrote {args.out_bundle} (Dasha={bundle['dasha']['mahadasha']}/{bundle['dasha']['antardasha']})")
+        if "dashaInput" in bundle:
+            di = bundle["dashaInput"]
+            print(f"Wrote {args.out_bundle} (dashaInput: elapsedSeconds={di['elapsedSeconds']}, basis={di['basis']})")
+        else:
+            print(f"Wrote {args.out_bundle} (Dasha={bundle['dasha']['mahadasha']}/{bundle['dasha']['antardasha']})")
 
 
 if __name__ == "__main__":

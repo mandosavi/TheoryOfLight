@@ -131,6 +131,14 @@ def transitRuleOfStr : String → Except String TransitRule
   | "doubleTransit"    => .ok .doubleTransit
   | other => .error s!"Unknown transitRule '{other}' (expected eitherSlowPlanet|doubleTransit)"
 
+def dashaYearBasisOfStr (raw : String) : Except String TheoryOfLight.Rules.Vimshottari.DashaYearBasis :=
+  match raw.toLower with
+  | "gregorian" | "gregorian_365.2425" => .ok .gregorian365_2425
+  | "julian"    | "julian_365.25"      => .ok .julian365_25
+  | "sidereal"  | "sidereal_365.256363" => .ok .sidereal365_256363
+  | "savana"    | "savana360" | "savana_360" => .ok .savana360
+  | s => .error s!"Unknown dasha year basis '{s}'. Valid: gregorian (gregorian_365.2425), julian (julian_365.25), sidereal (sidereal_365.256363), savana / savana360 (savana_360)"
+
 def textIdToStr : TextId → String
   | .bphs => "BPHS" | .brihatJataka => "BrihatJataka" | .phaladeepika => "Phaladeepika"
   | .jatakaParijata => "JatakaParijata" | .saravali => "Saravali"
@@ -199,7 +207,8 @@ def parseSchoolConfig (j : Json) : Except String SchoolConfig := do
     | .error _     => .ok .eitherSlowPlanet
     | .ok (.str s) => transitRuleOfStr s
     | .ok _        => .error "transitRule must be a string (eitherSlowPlanet|doubleTransit)"
-  .ok { school, bphsEdition, ayanamsa, karakaScheme, drishtiModel, nodeType, nodeAspects, transitRule }
+  let usePratyantardasha ← parseOptionalBool j "usePratyantardasha" false
+  .ok { school, bphsEdition, ayanamsa, karakaScheme, drishtiModel, nodeType, nodeAspects, transitRule, usePratyantardasha }
 
 def parseLongitudes (j : Json) : Except String (Graha → Arcsec) := do
   let sun     ← parseArcsec (← j.getObjVal? "sun")
@@ -268,16 +277,86 @@ def parseQuery (j : Json) : Except String Query := do
   let note ← parseOptionalString pj "note" ""
   .ok { id, label, primaryHouses, karakas, purushartha := { effort, consciousAlignment, note }, focalHouse }
 
+structure DashaInput where
+  elapsedSeconds : Nat
+  basis : TheoryOfLight.Rules.Vimshottari.DashaYearBasis := .gregorian365_2425
+  basisDefaulted : Bool := false
+  deriving Repr, DecidableEq
+
+inductive DashaSource where
+  | explicit (state : DashaState)
+  | derived  (input : DashaInput)
+  deriving Repr, DecidableEq
+
+def parseDashaInput (j : Json) : Except String DashaInput := do
+  let elapsedSeconds ← match j.getObjVal? "elapsedSeconds" with
+    | .ok (.num n) =>
+      if n.exponent != 0 || n.mantissa < 0 then
+        .error "dashaInput.elapsedSeconds must be a non-negative integer"
+      else
+        .ok n.mantissa.toNat
+    | .ok _    => .error "dashaInput.elapsedSeconds must be a non-negative integer"
+    | .error _ => .error "dashaInput.elapsedSeconds is required"
+  let (basis, basisDefaulted) ← match j.getObjVal? "basis" with
+    | .error _     => .ok (.gregorian365_2425, true)
+    | .ok .null    => .ok (.gregorian365_2425, true)
+    | .ok (.str s) => do
+      let b ← dashaYearBasisOfStr s
+      pure (b, false)
+    | .ok _        => .error "dashaInput.basis must be a string or null"
+  .ok { elapsedSeconds, basis, basisDefaulted }
+
+def resolveDashaSource (chart : ChartSnapshot) (src : DashaSource) :
+    DashaState × List RuleStep :=
+  match src with
+  | .explicit ds => (ds, [])
+  | .derived inp =>
+    let r := TheoryOfLight.Rules.Vimshottari.computeVimshottariAt
+               (chart.longitudes .moon) inp.elapsedSeconds inp.basis
+    let ds : DashaState := {
+      mahadasha       := r.mahadasha
+      antardasha      := r.antardasha
+      pratyantardasha := some r.pratyantardasha
+    }
+    let defaultNote := if inp.basisDefaulted then " (basis defaulted)" else ""
+    let step : RuleStep := {
+      ruleId   := "L3_VIMSHOTTARI_DERIVED"
+      layer    := "Timing"
+      summary  := s!"Derived exact Vimshottari at elapsedSeconds={inp.elapsedSeconds} using basis={inp.basis.label}{defaultNote}: nakshatra={r.birthNakshatra.val + 1}, pada={r.birthPada.val + 1}, birthBalance={r.birthBalanceYears.num}/{r.birthBalanceYears.den} yr -> {grahaToStr r.mahadasha}/{grahaToStr r.antardasha}/{grahaToStr r.pratyantardasha}"
+      citation := TheoryOfLight.Rules.Vimshottari.citationVimshottari
+    }
+    let basisStep : RuleStep := {
+      ruleId   := "L3_DASHA_YEAR_BASIS"
+      layer    := "Meta"
+      summary  := s!"Calendar conversion basis={inp.basis.label}{defaultNote} ({inp.basis.daysNum}/{inp.basis.daysDen} days/year)"
+      citation := TheoryOfLight.Rules.Vimshottari.citationDashaYearBasis
+    }
+    (ds, [step, basisStep])
+
 structure EvalBundle where
-  dasha : DashaState
+  dashaSource : DashaSource
   transits : TransitSnapshot
   query : Query
 
 def parseEvalBundle (j : Json) : Except String EvalBundle := do
-  let dasha    ← parseDasha (← j.getObjVal? "dasha")
+  let hasDasha      := (j.getObjVal? "dasha").isOk
+  let hasDashaInput := (j.getObjVal? "dashaInput").isOk
+  let dashaSource ←
+    if hasDasha && hasDashaInput then
+      .error "Specify either 'dasha' or 'dashaInput', not both"
+    else if hasDasha then
+      match j.getObjVal? "dasha" with
+      | .ok dj   => do pure (.explicit (← parseDasha dj))
+      | .error e => .error e
+    else if hasDashaInput then
+      match j.getObjVal? "dashaInput" with
+      | .ok ij   => do pure (.derived (← parseDashaInput ij))
+      | .error e => .error e
+    else
+      .error "Missing required 'dasha' or 'dashaInput' field"
   let transits ← parseTransits (← j.getObjVal? "transits")
   let query    ← parseQuery (← j.getObjVal? "query")
-  .ok { dasha, transits, query }
+  .ok { dashaSource, transits, query }
 
 /-! ## Output Encoders -/
 
@@ -343,14 +422,15 @@ def nodeTypeToStr : NodeType → String
 
 def schoolConfigToJson (c : SchoolConfig) : Json :=
   Json.mkObj [
-    ("school",       toJson (schoolToStr c.school)),
-    ("bphsEdition",  toJson (editionToStr c.bphsEdition)),
-    ("ayanamsa",     toJson (ayanamsaToStr c.ayanamsa)),
-    ("karakaScheme", toJson (karakaSchemeToStr c.karakaScheme)),
-    ("drishtiModel", toJson (drishtiModelToStr c.drishtiModel)),
-    ("nodeType",     toJson (nodeTypeToStr c.nodeType)),
-    ("nodeAspects",  toJson c.nodeAspects),
-    ("transitRule",  toJson (transitRuleToStr c.transitRule))
+    ("school",             toJson (schoolToStr c.school)),
+    ("bphsEdition",        toJson (editionToStr c.bphsEdition)),
+    ("ayanamsa",           toJson (ayanamsaToStr c.ayanamsa)),
+    ("karakaScheme",       toJson (karakaSchemeToStr c.karakaScheme)),
+    ("drishtiModel",       toJson (drishtiModelToStr c.drishtiModel)),
+    ("nodeType",           toJson (nodeTypeToStr c.nodeType)),
+    ("nodeAspects",        toJson c.nodeAspects),
+    ("transitRule",        toJson (transitRuleToStr c.transitRule)),
+    ("usePratyantardasha", toJson c.usePratyantardasha)
   ]
 
 def evalResultToJson (chart : ChartSnapshot) (query : Query) (res : EvaluationResult) : Json :=

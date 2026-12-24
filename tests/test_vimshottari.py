@@ -219,6 +219,95 @@ def main() -> None:
         assert err_substr in p.stderr.lower(), f"{label}: missing {err_substr!r} in {p.stderr!r}"
         print(f"  OK  [rejects] {label}")
 
+    print("==> 5. Optional dashaInput & usePratyantardasha inside eval / diff")
+    with tempfile.TemporaryDirectory() as td:
+        tdir = pathlib.Path(td)
+        base_chart = json.loads(pathlib.Path(RAMAN_CHART).read_text())
+        # Raman Moon = Taurus 1°00' (111600") -> walk forward to sun/moon/mercury (or any MD/AD in {sun,moon} with PD='mercury')
+        # For H9 (Libra, lord Venus in Leo) with karaka=["mercury"]: neither Sun (Cn) nor Moon (Ta) connects to Libra!
+        t_scan = 0
+        found = None
+        found_oracle = None
+        for _ in range(100):
+            o = exact_vimshottari_oracle(108000 + 3600, t_scan, BASES["gregorian"])
+            if o["mahadasha"] in ("sun", "moon") and o["antardasha"] in ("sun", "moon") and o["pratyantardasha"] == "mercury":
+                found = t_scan
+                found_oracle = o
+                break
+            t_scan = o["pdEndElapsedSeconds"] + 1
+        assert found is not None and found_oracle is not None, "Expected sun/moon MD/AD with PD=mercury"
+        md_name, ad_name = found_oracle["mahadasha"], found_oracle["antardasha"]
+
+        def make_bundle(**dasha_fields):
+            return {
+                **dasha_fields,
+                "transits": {"saturn": "leo", "jupiter": "taurus", "rahu": "pisces", "ketu": "virgo"},
+                "query": {
+                    "id": "pd_test",
+                    "label": "PD test",
+                    "primaryHouses": [9],
+                    "karakas": ["mercury"],
+                    "purushartha": {"effort": "moderate", "consciousAlignment": False},
+                },
+            }
+
+        # 5a. usePratyantardasha=false (default) with dashaInput: MD/AD only (sun/sun doesn't connect!)
+        b_pd_off = tdir / "b_pd_off.json"
+        b_pd_off.write_text(json.dumps(make_bundle(dashaInput={"elapsedSeconds": found, "basis": "gregorian"})))
+        r_off = json.loads(run_cli("eval", RAMAN_CHART, str(b_pd_off), "--lineage", "bphs_strict").stdout)
+        rules_off = [s["ruleId"] for s in r_off["trace"]]
+        assert "L3_VIMSHOTTARI_DERIVED" in rules_off and "L3_DASHA_YEAR_BASIS" in rules_off
+        assert "META_UNIMPLEMENTED_PRATYANTARDASHA" in rules_off
+        assert r_off["timing"]["dashaActive"] is False, r_off["timing"]
+        print("  OK  dashaInput with usePratyantardasha=false keeps MD/AD behavior & discloses PD")
+
+        # 5b. usePratyantardasha=true with dashaInput: PD=mercury FLIPS dashaActive -> True!
+        c_pd = json.loads(json.dumps(base_chart))
+        c_pd["config"]["usePratyantardasha"] = True
+        fc_pd = tdir / "c_pd.json"
+        fc_pd.write_text(json.dumps(c_pd))
+        r_on = json.loads(run_cli("eval", str(fc_pd), str(b_pd_off), "--lineage", "bphs_strict").stdout)
+        rules_on = [s["ruleId"] for s in r_on["trace"]]
+        assert "L3_VIMSHOTTARI_DERIVED" in rules_on
+        assert "META_UNIMPLEMENTED_PRATYANTARDASHA" not in rules_on
+        assert r_on["effectiveConfig"]["usePratyantardasha"] is True
+        assert r_on["timing"]["dashaActive"] is True
+        assert r_on["timing"]["activeDashaDrivers"] == ["mercury"], r_on["timing"]
+        print(f"  OK  dashaInput with usePratyantardasha=true activates PD driver ({md_name}/{ad_name}/mercury)")
+
+        # 5c. dashaInput with omitted basis defaults to gregorian & discloses "(basis defaulted)"
+        b_def = tdir / "b_def.json"
+        b_def.write_text(json.dumps(make_bundle(dashaInput={"elapsedSeconds": found})))
+        r_def = json.loads(run_cli("eval", RAMAN_CHART, str(b_def)).stdout)
+        assert any("basis defaulted" in s["summary"] for s in r_def["trace"]), r_def["trace"]
+        print("  OK  omitted dashaInput.basis defaults to gregorian and discloses it")
+
+        # 5d. diff with dashaInput propagates L3_VIMSHOTTARI_DERIVED to all entries
+        rep_d = json.loads(run_cli("diff", RAMAN_CHART, str(b_pd_off), "--lineages", "bphs_strict,kn_rao").stdout)
+        for ent in rep_d["entries"]:
+            assert any(s["ruleId"] == "L3_VIMSHOTTARI_DERIVED" for s in ent["trace"])
+        print("  OK  diff with dashaInput propagates derived trace to every lineage entry")
+
+        # 5e. usePratyantardasha=true with explicit dasha omitting PD emits L3_PD_REQUESTED_BUT_MISSING
+        b_nopd = tdir / "b_nopd.json"
+        b_nopd.write_text(json.dumps(make_bundle(dasha={"mahadasha": "sun", "antardasha": "sun"})))
+        r_nopd = json.loads(run_cli("eval", str(fc_pd), str(b_nopd), "--lineage", "bphs_strict").stdout)
+        assert any(s["ruleId"] == "L3_PD_REQUESTED_BUT_MISSING" for s in r_nopd["trace"])
+        print("  OK  usePratyantardasha=true without PD emits L3_PD_REQUESTED_BUT_MISSING")
+
+        # 5f. Strict XOR rejections: both dasha+dashaInput, neither, bad basis, negative elapsedSeconds
+        for label, payload, err in [
+            ("both dasha & dashaInput", make_bundle(dasha={"mahadasha": "sun", "antardasha": "sun"}, dashaInput={"elapsedSeconds": 0}), "not both"),
+            ("neither dasha nor dashaInput", make_bundle(), "missing required"),
+            ("bad dashaInput.basis", make_bundle(dashaInput={"elapsedSeconds": 0, "basis": "nope"}), "unknown dasha year basis"),
+            ("negative dashaInput.elapsedSeconds", make_bundle(dashaInput={"elapsedSeconds": -1}), "non-negative integer"),
+        ]:
+            fp = tdir / "bad.json"
+            fp.write_text(json.dumps(payload))
+            p = run_cli("eval", RAMAN_CHART, str(fp))
+            assert p.returncode != 0 and err in p.stderr.lower(), f"{label}: {p.stderr!r}"
+            print(f"  OK  [rejects] {label}")
+
     print("\n==> ALL VIMSHOTTARI DIFFERENTIAL TESTS PASSED")
 
 

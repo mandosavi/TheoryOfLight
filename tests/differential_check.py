@@ -76,6 +76,40 @@ def main() -> None:
         for p, want in EXPECTED_BAV.items():
             assert_eq(f"Generated PVR BAV {p}", data_pvr["bav"][p]["total"], want)
 
+    print("==> 6. End-to-end adapter CLI smoke test (subprocess -> lightctl eval & diff)")
+    adapter_cli = str(REPO_ROOT / "adapters" / "ephemeris_to_json.py")
+    with tempfile.TemporaryDirectory() as tmp:
+        cpath = pathlib.Path(tmp) / "cli_chart.json"
+        bpath = pathlib.Path(tmp) / "cli_bundle.json"
+        proc_ad = subprocess.run([
+            sys.executable, adapter_cli,
+            "--date", "2007-07-07", "--time", "10:30:00",
+            "--lat", "12.9784", "--lon", "77.6408",
+            "--target-date", "2037-07-07",
+            "--houses", "7,2,11", "--focal-house", "7",
+            "--karakas", "venus,jupiter",
+            "--dasha-basis", "gregorian",
+            "--out-chart", str(cpath), "--out-bundle", str(bpath),
+        ], text=True, capture_output=True)
+        assert proc_ad.returncode == 0, f"adapter CLI failed: {proc_ad.stderr}"
+        bundle_data = json.loads(bpath.read_text(encoding="utf-8"))
+        assert "dashaInput" in bundle_data and "dasha" not in bundle_data, bundle_data.keys()
+        assert_eq("Adapter CLI dashaInput basis", bundle_data["dashaInput"]["basis"], "gregorian")
+
+        ev_data = json.loads(subprocess.check_output(
+            [str(LIGHTCTL), "eval", str(cpath), str(bpath), "--lineage", "kn_rao"], text=True
+        ))
+        assert any(s["ruleId"] == "L3_VIMSHOTTARI_DERIVED" for s in ev_data["trace"])
+        assert_eq("Adapter CLI -> eval lineage", ev_data["lineageId"], "kn_rao")
+
+        diff_data = json.loads(subprocess.check_output(
+            [str(LIGHTCTL), "diff", str(cpath), str(bpath), "--lineages", "bphs_strict,kn_rao"], text=True
+        ))
+        assert_eq("Adapter CLI -> diff lineage count", len(diff_data["entries"]), 2)
+        for ent in diff_data["entries"]:
+            assert any(s["ruleId"] == "L3_VIMSHOTTARI_DERIVED" for s in ent["trace"])
+        print("  OK  Adapter CLI -> lightctl eval & diff end-to-end verified")
+
     print("\n==> ALL DIFFERENTIAL CHECKS PASSED")
 
 

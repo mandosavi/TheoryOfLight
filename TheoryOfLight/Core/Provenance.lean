@@ -85,6 +85,8 @@ structure SchoolConfig where
   nodeAspects : Bool := false
   /-- Explicit transit-triggering strictness policy (`eitherSlowPlanet` by default for JSON backward compatibility). -/
   transitRule : TransitRule := .eitherSlowPlanet
+  /-- Opt-in flag to include *Pratyantardasha* in Layer 3 Dasha candidate matching (`false` by default). -/
+  usePratyantardasha : Bool := false
   deriving Repr, DecidableEq, BEq, Inhabited
 
 /-- Typed provenance citation attached to every classical rule and trace step. -/

@@ -60,7 +60,8 @@ lake build
 - **Zero trust escapes:** no `sorry`, `admit`, `axiom`, `native_decide`, `unsafe`, or `partial` in Lean code.
 - **Zero AGPL / Swiss Ephemeris dependencies:** do **not** add `pyswisseph`, `swisseph`, `PyJHora`, or `flatlib` to `lakefile.toml`, `lake-manifest.json`, or `adapters/`.
 - **Single source of truth & honest outcomes:** return `Outcome α` (`value | undefined | conflict`) instead of silent precedence on ties, and disclose unimplemented config fields via `META_*` trace steps.
-- **Signed commits recommended:** sign your commits with GPG (`git commit -S`). Note that local `.githooks/` verify staged blobs on commit and signatures + builds on push; GitHub Actions CI enforces the build, axiom, and test checks on every PR.
+- **Conventional Commits required:** start commit messages with `feat:`, `fix:`, `docs:`, `style:`, `refactor:`, `perf:`, `test:`, `build:`, `ci:`, `chore:`, or `revert:` (optional scope, e.g., `feat(lineages): ...`). Enforced by `.githooks/commit-msg`.
+- **Signed commits recommended:** sign your commits with GPG (`git commit -S`). Note that local `.githooks/` verify staged blobs on commit, commit format via `commit-msg`, and signatures + builds on push; GitHub Actions CI enforces the build, axiom, and test checks on every PR.
 
 ---
 

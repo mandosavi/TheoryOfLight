@@ -11,13 +11,14 @@ description: >-
 
 ## Git Rules
 1. **Default branch:** `main` (always keep tracking `origin/main`).
-2. **Signed commits only:** Always commit with `git commit -S -m "..."` (using the contributor's configured GPG key in `~/.config/git/config`).
-3. **Verify signature after every commit:**
+2. **Conventional Commits required:** Start every commit message with a standard type prefix (`feat:`, `fix:`, `docs:`, `style:`, `refactor:`, `perf:`, `test:`, `build:`, `ci:`, `chore:`, `revert:`), optional scope (e.g., `feat(lineages): ...`), and optional `!` for breaking changes. Enforced by `.githooks/commit-msg`.
+3. **Signed commits only:** Always commit with `git commit -S -m "..."` (using the contributor's configured GPG key in `~/.config/git/config`).
+4. **Verify signature after every commit:**
    ```bash
    git log -1 --show-signature
    ```
    Confirm `Good signature` appears before pushing or reporting done.
-4. **SSH only for GitHub remotes:**
+5. **SSH only for GitHub remotes:**
    - Remote: `origin` → `git@github.com:mandosavi/TheoryOfLight.git`.
    - **Never** switch to or push via HTTPS fallback (`gh auth git-credential`, etc.) — the user explicitly prefers SSH.
    - Check `ssh-add -l` before pushing from an agent shell. If no agent socket is available or the key prompts for a passphrase, **stop cleanly** and give the user `git push -u origin main` (or `git push`) to run in their own terminal. Never ask for or handle passphrases.

@@ -81,3 +81,4 @@ jobs:
           .venv/bin/pip install --quiet skyfield
           .venv/bin/python tests/differential_check.py
           .venv/bin/python tests/test_p1_edge_cases.py
+          .venv/bin/python tests/test_vimshottari.py

@@ -190,6 +190,7 @@ def allUniqueCitations : List SourceCitation :=
     , citationGunaUpanishad
     , citationTattvaStrict
     , citationVimshottari
+    , citationDashaYearBasis
     , citationKathaChariot
     , citationGochara
     , citationDoubleTransit

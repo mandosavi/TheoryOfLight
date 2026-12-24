@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import TheoryOfLight.Core.Chart
+import TheoryOfLight.Rules.Vimshottari
 import TheoryOfLight.Engine.Pipeline
 import TheoryOfLight.Lineages.Spec
 import TheoryOfLight.Lineages.Diff
@@ -14,6 +15,7 @@ Commands:
 - `lightctl eval <chart.json> <query_bundle.json> [--lineage <id>]`
 - `lightctl diff <chart.json> <query_bundle.json> [--lineages id1,id2,...]`
 - `lightctl sav <chart.json> [--lineage <id>]`
+- `lightctl dasha <chart.json> --elapsed-seconds <n> [--basis gregorian|julian|sidereal|savana]`
 - `lightctl help`
 
 Flags may appear before or after positional arguments and accept `--flag val` or `--flag=val`.
@@ -22,6 +24,7 @@ When `--lineage` is omitted on `eval`/`sav`, the default `brihat_jataka_ch9` BAV
 
 open Lean (Json)
 open TheoryOfLight.Engine.Pipeline
+open TheoryOfLight.Rules.Vimshottari
 open TheoryOfLight.Lineages
 open TheoryOfLight.Lineages.Diff
 open TheoryOfLight.IO.JsonCodec
@@ -37,6 +40,7 @@ private def usage : String :=
   "  lightctl eval <chart.json> <query_bundle.json> [--lineage <id>]     Run 4-layer engine with DerivationTrace\n" ++
   "  lightctl diff <chart.json> <query_bundle.json> [--lineages a,b,...] Compare outcomes & divergences across lineages\n" ++
   "  lightctl sav <chart.json> [--lineage <id>]                          Compute verified BAV & SAV (total = 337)\n" ++
+  "  lightctl dasha <chart.json> --elapsed-seconds <n> [--basis <name>]  Compute exact Vimshottari MD/AD/PD in Lean\n" ++
   "  lightctl help                                                       Show this help message\n" ++
   "\nNotes:\n" ++
   "  Flags accept '--flag val' or '--flag=val' before or after positional args.\n" ++
@@ -75,10 +79,23 @@ private def parseLineageList (csv : String) : Except String (List LineageSpec) :
   else
     raw.mapM resolveLineage
 
+private def parseBasis (raw : String) : Except String DashaYearBasis :=
+  match raw.toLower with
+  | "gregorian" | "gregorian_365.2425" => .ok .gregorian365_2425
+  | "julian"    | "julian_365.25"      => .ok .julian365_25
+  | "sidereal"  | "sidereal_365.256363" => .ok .sidereal365_256363
+  | "savana"    | "savana360" | "savana_360" => .ok .savana360
+  | s => .error s!"Unknown dasha year basis '{s}'. Valid: gregorian (gregorian_365.2425), julian (julian_365.25), sidereal (sidereal_365.256363), savana / savana360 (savana_360)"
+
+private def parseStrictNat (s : String) : Option Nat :=
+  if !s.isEmpty && s.all Char.isDigit then s.toNat? else none
+
 private structure ParsedArgs where
   positionals : List String := []
   lineage : Option String := none
   lineages : Option String := none
+  elapsedSeconds : Option String := none
+  basis : Option String := none
 
 private def parseCliArgs (allowedFlags : List String) (args : List String) : Except String ParsedArgs :=
   let rec go (acc : ParsedArgs) : List String → Except String ParsedArgs
@@ -89,7 +106,8 @@ private def parseCliArgs (allowedFlags : List String) (args : List String) : Exc
           .error s!"Flag '--lineage' is not valid for this command"
         else match rest with
           | val :: rs =>
-            if acc.lineage.isSome then .error "Flag '--lineage' provided more than once"
+            if val.startsWith "-" then .error "Missing argument for '--lineage'"
+            else if acc.lineage.isSome then .error "Flag '--lineage' provided more than once"
             else go { acc with lineage := some val } rs
           | [] => .error "Missing argument for '--lineage'"
       else if arg.startsWith "--lineage=" then
@@ -102,7 +120,8 @@ private def parseCliArgs (allowedFlags : List String) (args : List String) : Exc
           .error s!"Flag '--lineages' is not valid for this command"
         else match rest with
           | val :: rs =>
-            if acc.lineages.isSome then .error "Flag '--lineages' provided more than once"
+            if val.startsWith "-" then .error "Missing argument for '--lineages'"
+            else if acc.lineages.isSome then .error "Flag '--lineages' provided more than once"
             else go { acc with lineages := some val } rs
           | [] => .error "Missing argument for '--lineages'"
       else if arg.startsWith "--lineages=" then
@@ -110,6 +129,34 @@ private def parseCliArgs (allowedFlags : List String) (args : List String) : Exc
           .error s!"Flag '--lineages' is not valid for this command"
         else if acc.lineages.isSome then .error "Flag '--lineages' provided more than once"
         else go { acc with lineages := some (arg.drop 11).toString } rest
+      else if arg == "--elapsed-seconds" then
+        if !allowedFlags.contains "--elapsed-seconds" then
+          .error "Flag '--elapsed-seconds' is not valid for this command"
+        else match rest with
+          | val :: rs =>
+            if val.startsWith "-" then .error "Missing argument for '--elapsed-seconds'"
+            else if acc.elapsedSeconds.isSome then .error "Flag '--elapsed-seconds' provided more than once"
+            else go { acc with elapsedSeconds := some val } rs
+          | [] => .error "Missing argument for '--elapsed-seconds'"
+      else if arg.startsWith "--elapsed-seconds=" then
+        if !allowedFlags.contains "--elapsed-seconds" then
+          .error "Flag '--elapsed-seconds' is not valid for this command"
+        else if acc.elapsedSeconds.isSome then .error "Flag '--elapsed-seconds' provided more than once"
+        else go { acc with elapsedSeconds := some (arg.drop 18).toString } rest
+      else if arg == "--basis" then
+        if !allowedFlags.contains "--basis" then
+          .error "Flag '--basis' is not valid for this command"
+        else match rest with
+          | val :: rs =>
+            if val.startsWith "-" then .error "Missing argument for '--basis'"
+            else if acc.basis.isSome then .error "Flag '--basis' provided more than once"
+            else go { acc with basis := some val } rs
+          | [] => .error "Missing argument for '--basis'"
+      else if arg.startsWith "--basis=" then
+        if !allowedFlags.contains "--basis" then
+          .error "Flag '--basis' is not valid for this command"
+        else if acc.basis.isSome then .error "Flag '--basis' provided more than once"
+        else go { acc with basis := some (arg.drop 8).toString } rest
       else if arg.startsWith "-" then
         .error s!"Unknown flag '{arg}'"
       else
@@ -203,6 +250,34 @@ def main (args : List String) : IO UInt32 := do
           | .error e => IO.eprintln s!"Chart error: {e}"; return 1
       | _ =>
         IO.eprintln "Argument error: 'sav' expects <chart.json> [--lineage <id>]"
+        return 1
+  | "dasha" :: rest =>
+    match parseCliArgs ["--elapsed-seconds", "--basis"] rest with
+    | .error e => IO.eprintln s!"Argument error: {e}"; return 1
+    | .ok parsed =>
+      match parsed.positionals, parsed.elapsedSeconds with
+      | [chartPath], some secStr =>
+        match parseStrictNat secStr with
+        | none =>
+          IO.eprintln s!"Argument error: '--elapsed-seconds' must be a non-negative base-10 integer (got '{secStr}')"
+          return 1
+        | some elapsedSec =>
+          let basisRes : Except String DashaYearBasis :=
+            match parsed.basis with
+            | none   => .ok .gregorian365_2425
+            | some b => parseBasis b
+          match basisRes with
+          | .error e => IO.eprintln s!"Argument error: {e}"; return 1
+          | .ok basis =>
+            let cj ← loadJson chartPath
+            match cj.bind parseChart with
+            | .ok chart =>
+              let res := computeVimshottariAt (chart.longitudes .moon) elapsedSec basis
+              IO.println (vimshottariResultToJson chart.chartId res).pretty
+              return 0
+            | .error e => IO.eprintln s!"Chart error: {e}"; return 1
+      | _, _ =>
+        IO.eprintln "Argument error: 'dasha' expects <chart.json> --elapsed-seconds <n> [--basis gregorian|julian|sidereal|savana]"
         return 1
   | cmd :: _ =>
     IO.eprintln s!"Unknown command '{cmd}'\n\n{usage}"

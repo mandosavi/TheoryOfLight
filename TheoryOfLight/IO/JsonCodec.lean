@@ -5,6 +5,7 @@ import TheoryOfLight.Core.Provenance
 import TheoryOfLight.Core.Outcome
 import TheoryOfLight.Core.Chart
 import TheoryOfLight.Rules.Ashtakavarga
+import TheoryOfLight.Rules.Vimshottari
 import TheoryOfLight.Rules.Mechanisms
 import TheoryOfLight.Engine.Potential
 import TheoryOfLight.Engine.Strength
@@ -450,6 +451,33 @@ def citationsIndexToJson (cs : List SourceCitation) : Json :=
     ("total",         toJson cs.length),
     ("disputedCount", toJson disputedCount),
     ("citations",     Json.arr (cs.map citationToJson).toArray)
+  ]
+
+def exactRatToJson (r : TheoryOfLight.Rules.Vimshottari.ExactRat) : Json :=
+  Json.mkObj [
+    ("num", toJson r.num),
+    ("den", toJson r.den)
+  ]
+
+def vimshottariResultToJson (chartId : String)
+    (r : TheoryOfLight.Rules.Vimshottari.VimshottariResult) : Json :=
+  Json.mkObj [
+    ("chartId",             toJson chartId),
+    ("birthNakshatra",      toJson (r.birthNakshatra.val + 1)),
+    ("birthPada",           toJson (r.birthPada.val + 1)),
+    ("birthLord",           toJson (grahaToStr r.birthLord)),
+    ("basis",               toJson r.basis.label),
+    ("elapsedSeconds",      toJson r.elapsedSeconds),
+    ("birthBalanceYears",   exactRatToJson r.birthBalanceYears),
+    ("mahadasha",           toJson (grahaToStr r.mahadasha)),
+    ("antardasha",          toJson (grahaToStr r.antardasha)),
+    ("pratyantardasha",     toJson (grahaToStr r.pratyantardasha)),
+    ("mdEndAgeYears",       exactRatToJson r.mdEndAgeYears),
+    ("adEndAgeYears",       exactRatToJson r.adEndAgeYears),
+    ("pdEndAgeYears",       exactRatToJson r.pdEndAgeYears),
+    ("mdEndElapsedSeconds", toJson r.mdEndElapsedSeconds),
+    ("adEndElapsedSeconds", toJson r.adEndElapsedSeconds),
+    ("pdEndElapsedSeconds", toJson r.pdEndElapsedSeconds)
   ]
 
 end TheoryOfLight.IO.JsonCodec

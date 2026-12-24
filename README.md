@@ -13,7 +13,7 @@
 
 Most astrology software silently mixes incompatible classical recensions, hides disputed rules behind `if/else` precedence, relies on floating-point shortcuts, or sits under copyleft licenses that restrict reuse. This project takes a different approach:
 
-- **Kernel-verified invariants:** 75 audited theorems prove universal conservation laws (`SAV = 337` on *every* valid chart across all 3 classical Ashtakavarga recensions), per-planet bounds (`0..8` / `0..56`), `Vimshottari = 120` years, dormancy guarantees, monotonicity, conflict transparency, and cross-lineage diff reflexivity.
+- **Kernel-verified invariants:** 87 audited theorems prove universal conservation laws (`SAV = 337` on *every* valid chart across all 3 classical Ashtakavarga recensions), per-planet bounds (`0..8` / `0..56`), `Vimshottari = 120` years (with universal MD/AD/PD nesting and birth-balance proofs), dormancy guarantees, monotonicity, conflict transparency, and cross-lineage diff reflexivity.
 - **Explicit uncertainty & conflict:** Rules return `Outcome α = value | undefined | conflict` instead of silently picking a winner on ties. Non-algorithmic concepts (*Purushartha* / free will, *Katha Upanishad* 1.3.3–4) are explicit typed `FormalisationBoundary` inputs.
 - **Pluggable lineages:** Competing treatises and teachers live as separate, isolated `LineageSpec` packs with exact `{text, edition, chapter, verse}` citations. `lightctl diff` compares them on identical inputs and names the exact rule and verse behind every divergence.
 - **Zero-AGPL core:** The compiled `lightctl` binary is 100% pure Lean 4 (no Python, no Swiss Ephemeris, no AGPL dependencies). Astronomical calculation lives outside the Lean trust boundary in an optional MIT/public-domain adapter (Skyfield + NASA JPL DE421).
@@ -64,7 +64,7 @@ Unimplemented or disputed concepts are disclosed directly inside `DerivationTrac
 - **Gochara / Double Transit:** evaluates transits over the **natal Lagna house and its lord only** (*Chandra Lagna* is not yet checked).
 - **K.N. Rao `chara7` Karakas:** recorded as lineage metadata (`META_UNIMPLEMENTED_KARAKA_SCHEME`); degree-ranked Chara Karakas are not yet computed (`query.karakas` is used).
 - **Non-Parashari schools & `rashiDrishti`:** recorded as metadata when supplied without `--lineage` (`META_UNIMPLEMENTED_SCHOOL`, `META_UNIMPLEMENTED_DRISHTI_MODEL`).
-- **`pratyantardasha`:** recorded as metadata (`META_UNIMPLEMENTED_PRATYANTARDASHA`); Layer 3 evaluates *mahadasha* and *antardasha*.
+- **`pratyantardasha`:** `lightctl dasha` computes exact float-free MD/AD/PD directly in Lean; Layer 3 `eval` currently evaluates *mahadasha* and *antardasha* (`META_UNIMPLEMENTED_PRATYANTARDASHA`).
 - **Strength layer:** evaluates *Ashtakavarga* Bindus (integer floor-averaged across deduplicated `primaryHouses`); *Shadbala* is not yet implemented.
 
 ---

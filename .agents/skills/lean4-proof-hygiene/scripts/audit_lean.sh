@@ -140,6 +140,36 @@ import TheoryOfLight
 #print axioms TheoryOfLight.Proofs.Lineage.evaluateWithLineage_lineageId
 #print axioms TheoryOfLight.Proofs.Lineage.diffLineages_allAgree_iff_empty
 #print axioms TheoryOfLight.Proofs.Lineage.diffLineages_self_no_divergence
+#print axioms TheoryOfLight.Proofs.Degrees.circularDistance_self
+#print axioms TheoryOfLight.Proofs.Degrees.circularDistance_symm
+#print axioms TheoryOfLight.Proofs.Degrees.circularDistance_le_half_circle
+#print axioms TheoryOfLight.Proofs.Degrees.circularDistance_eq_zero_iff
+#print axioms TheoryOfLight.Proofs.Degrees.navamsha_eq_pada_mod_12
+#print axioms TheoryOfLight.Proofs.Degrees.dashamsha_odd_first_slice_self
+#print axioms TheoryOfLight.Proofs.Degrees.dashamsha_even_first_slice_ninth
+#print axioms TheoryOfLight.Proofs.Degrees.dashamsha_boundary_samples
+#print axioms TheoryOfLight.Proofs.Degrees.dashamsha_taurus_17_is_gemini
+#print axioms TheoryOfLight.Proofs.Degrees.navamsha_textbook_samples
+#print axioms TheoryOfLight.Proofs.Degrees.deep_exaltation_matches_parashari
+#print axioms TheoryOfLight.Proofs.Degrees.deep_debilitation_is_opposite_exaltation
+#print axioms TheoryOfLight.Proofs.Degrees.distFromDeepExaltation_self_zero
+#print axioms TheoryOfLight.Proofs.Degrees.sun_never_combust
+#print axioms TheoryOfLight.Proofs.Degrees.combustion_retro_tighter_mer_ven
+#print axioms TheoryOfLight.Proofs.Degrees.isCombust_retro_implies_direct
+#print axioms TheoryOfLight.Proofs.Degrees.combustion_wraparound_aries_pisces
+#print axioms TheoryOfLight.Proofs.Degrees.sortDesc_length
+#print axioms TheoryOfLight.Proofs.Degrees.sortDesc_mem
+#print axioms TheoryOfLight.Proofs.Degrees.sortDesc_pairwise
+#print axioms TheoryOfLight.Proofs.Degrees.findTieGroups_ne_nil_of_dup
+#print axioms TheoryOfLight.Proofs.Degrees.findTieGroups_eq_nil_iff
+#print axioms TheoryOfLight.Proofs.Degrees.chara7_value_degrees_nodup
+#print axioms TheoryOfLight.Proofs.Degrees.chara8_value_degrees_nodup
+#print axioms TheoryOfLight.Proofs.Degrees.chara7_length_7
+#print axioms TheoryOfLight.Proofs.Degrees.chara8_length_8
+#print axioms TheoryOfLight.Proofs.Degrees.chara_sthira_is_undefined
+#print axioms TheoryOfLight.Proofs.Degrees.chara_rahu_bounds
+#print axioms TheoryOfLight.Proofs.Degrees.chara7_tie_is_conflict
+#print axioms TheoryOfLight.Proofs.Degrees.chara8_rahu_reversal_all_8
 EOF
 
 echo "==> AUDIT PASSED"

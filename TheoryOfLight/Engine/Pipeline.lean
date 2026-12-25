@@ -4,6 +4,7 @@ import TheoryOfLight.Core.Outcome
 import TheoryOfLight.Core.Chart
 import TheoryOfLight.Rules.Ashtakavarga
 import TheoryOfLight.Rules.Mechanisms
+import TheoryOfLight.Rules.Degrees
 import TheoryOfLight.Engine.Potential
 import TheoryOfLight.Engine.Strength
 import TheoryOfLight.Engine.Timing
@@ -155,8 +156,10 @@ def evaluateWith (lineageId : String) (table : BavTable)
     (if chart.config.karakaScheme != .sthira then [{
       ruleId   := "META_UNIMPLEMENTED_KARAKA_SCHEME"
       layer    := "Meta"
-      summary  := s!"Note: karakaScheme={repr chart.config.karakaScheme} is recorded as metadata only; degree-ranked Chara Karakas are not yet computed (query.karakas used)"
-      citation := citationLordship
+      summary  := s!"Note: karakaScheme={repr chart.config.karakaScheme} is computed by 'lightctl details'; Layer 1 Potential still evaluates query.karakas"
+      citation := if chart.config.karakaScheme == .chara8
+                  then TheoryOfLight.Rules.Degrees.citationChara8
+                  else TheoryOfLight.Rules.Degrees.citationChara7
     }] else []) ++
     (if chart.config.drishtiModel != .grahaDrishti then [{
       ruleId   := "META_UNIMPLEMENTED_DRISHTI_MODEL"

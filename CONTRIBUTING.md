@@ -50,10 +50,11 @@ lake build
 # Full Lean build, forbidden-keyword scan, and #print axioms audit
 .agents/skills/lean4-proof-hygiene/scripts/audit_lean.sh
 
-# Differential ephemeris checks, end-to-end CLI edge-case suite, & Vimshottari parity tests
+# Differential ephemeris checks, CLI edge-case suite, Vimshottari parity, & degree rules
 .venv/bin/python tests/differential_check.py
 .venv/bin/python tests/test_p1_edge_cases.py
 .venv/bin/python tests/test_vimshottari.py
+.venv/bin/python tests/test_degrees.py
 ```
 
 ### Hard Rules

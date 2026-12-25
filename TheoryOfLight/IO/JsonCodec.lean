@@ -7,6 +7,7 @@ import TheoryOfLight.Core.Chart
 import TheoryOfLight.Rules.Ashtakavarga
 import TheoryOfLight.Rules.Vimshottari
 import TheoryOfLight.Rules.Mechanisms
+import TheoryOfLight.Rules.Degrees
 import TheoryOfLight.Engine.Potential
 import TheoryOfLight.Engine.Strength
 import TheoryOfLight.Engine.Timing
@@ -142,6 +143,7 @@ def dashaYearBasisOfStr (raw : String) : Except String TheoryOfLight.Rules.Vimsh
 def textIdToStr : TextId → String
   | .bphs => "BPHS" | .brihatJataka => "BrihatJataka" | .phaladeepika => "Phaladeepika"
   | .jatakaParijata => "JatakaParijata" | .saravali => "Saravali"
+  | .suryaSiddhanta => "SuryaSiddhanta"
   | .kathaUpanishad => "KathaUpanishad" | .svetasvataraUpanishad => "SvetasvataraUpanishad"
   | .maitriUpanishad => "MaitriUpanishad" | .chandogyaUpanishad => "ChandogyaUpanishad"
 
@@ -558,6 +560,75 @@ def vimshottariResultToJson (chartId : String)
     ("mdEndElapsedSeconds", toJson r.mdEndElapsedSeconds),
     ("adEndElapsedSeconds", toJson r.adEndElapsedSeconds),
     ("pdEndElapsedSeconds", toJson r.pdEndElapsedSeconds)
+  ]
+
+private def saptaOfGraha? : Graha → Option SaptaGraha
+  | .sun => some .sun | .moon => some .moon | .mars => some .mars
+  | .mercury => some .mercury | .jupiter => some .jupiter
+  | .venus => some .venus | .saturn => some .saturn
+  | .rahu | .ketu => none
+
+private def pointDetailsToJson (sunPos : Arcsec) (lon : Arcsec) (g? : Option Graha) : Json :=
+  let dInSign := TheoryOfLight.Rules.Degrees.degInSignArcsec lon
+  let d9 := TheoryOfLight.Rules.Degrees.navamshaSign lon
+  let d10 := TheoryOfLight.Rules.Degrees.dashamshaSign lon
+  let vargottama := TheoryOfLight.Rules.Degrees.isVargottama lon
+  let sapta? := g?.bind saptaOfGraha?
+  let exaltDist := match sapta? with
+    | some p => toJson (TheoryOfLight.Rules.Degrees.distFromDeepExaltation p lon)
+    | none   => Json.null
+  let combustDirect := match sapta? with
+    | some .sun => Json.bool false
+    | some p    => toJson (TheoryOfLight.Rules.Degrees.isCombust sunPos lon p false)
+    | none      => Json.null
+  Json.mkObj [
+    ("arcsec",                    toJson lon.val),
+    ("sign",                      toJson (rashiToStr lon.rashiOf)),
+    ("degInSignArcsec",           toJson dInSign),
+    ("nakshatra",                 toJson (lon.nakshatraOf.val + 1)),
+    ("pada",                      toJson (lon.padaOf.val + 1)),
+    ("d9",                        toJson (rashiToStr d9)),
+    ("d10",                       toJson (rashiToStr d10)),
+    ("vargottama",                toJson vargottama),
+    ("distFromDeepExaltArcsec",   exaltDist),
+    ("isCombustDirect",           combustDirect)
+  ]
+
+def chartDetailsToJson (chart : ChartSnapshot) (scheme : KarakaScheme) : Json :=
+  let sunPos := chart.longitudes .sun
+  let allGrahas : List Graha := [.sun, .moon, .mars, .mercury, .jupiter, .venus, .saturn, .rahu, .ketu]
+  let planetsObj := Json.mkObj (allGrahas.map (fun g =>
+    (grahaToStr g, pointDetailsToJson sunPos (chart.longitudes g) (some g))))
+  let karakaOut := TheoryOfLight.Rules.Degrees.computeCharaKarakas scheme chart
+  let karakaJson := outcomeToJson (fun xs =>
+    Json.arr (xs.map (fun (role, g, deg) =>
+      Json.mkObj [
+        ("role",            toJson role.code),
+        ("graha",           toJson (grahaToStr g)),
+        ("effectiveArcsec", toJson deg)
+      ])).toArray) karakaOut
+  let karakaCite : List SourceCitation :=
+    match scheme with
+    | .sthira => []
+    | .chara7 => [TheoryOfLight.Rules.Degrees.citationChara7]
+    | .chara8 => [TheoryOfLight.Rules.Degrees.citationChara8]
+  let cits : List SourceCitation :=
+    [ TheoryOfLight.Rules.Degrees.citationNavamsha
+    , TheoryOfLight.Rules.Degrees.citationDashamsha
+    , TheoryOfLight.Rules.Degrees.citationDeepDignity
+    , TheoryOfLight.Rules.Degrees.citationCombustion
+    , TheoryOfLight.Rules.Degrees.citationCombustionMoon
+    ] ++ karakaCite
+  Json.mkObj [
+    ("chartId",        toJson chart.chartId),
+    ("ayanamsa",       toJson (ayanamsaToStr chart.config.ayanamsa)),
+    ("nodeType",       toJson (nodeTypeToStr chart.config.nodeType)),
+    ("karakaScheme",   toJson (karakaSchemeToStr scheme)),
+    ("combustionNote", toJson "isCombustDirect uses Surya Siddhanta Ch. 9 (5 taragrahas) and Ch. 10 v. 2 (Moon 12°) direct-motion ecliptic-longitude orbs (approximating kalabhaga); retrograde motion is not yet stored in ChartSnapshot, so retrograde Mercury (12°-14°) and Venus (8°-10°, common near inferior conjunction) can report false-positive true; combustion is ayanamsa-invariant whereas D-9/D-10/Karakas depend on ayanamsa and nodeType"),
+    ("lagna",          pointDetailsToJson sunPos chart.lagnaLon none),
+    ("planets",        planetsObj),
+    ("charaKarakas",   karakaJson),
+    ("citations",      Json.arr (cits.map citationToJson).toArray)
   ]
 
 end TheoryOfLight.IO.JsonCodec

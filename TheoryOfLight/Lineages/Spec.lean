@@ -4,6 +4,7 @@ import TheoryOfLight.Rules.Parashari
 import TheoryOfLight.Rules.Ashtakavarga
 import TheoryOfLight.Rules.Vimshottari
 import TheoryOfLight.Rules.Mechanisms
+import TheoryOfLight.Rules.Degrees
 import TheoryOfLight.Engine.Timing
 
 /-!
@@ -28,6 +29,7 @@ open TheoryOfLight.Rules.Parashari
 open TheoryOfLight.Rules.Ashtakavarga
 open TheoryOfLight.Rules.Vimshottari
 open TheoryOfLight.Rules.Mechanisms
+open TheoryOfLight.Rules.Degrees
 open TheoryOfLight.Engine.Timing
 
 /-- Self-contained, citable specification of a Jyotish lineage/recension. -/
@@ -106,12 +108,12 @@ def knRaoParashari : LineageSpec := {
   defaultNodeAspects     := false
   defaultTransitRule     := .doubleTransit
   citations              := [citationLordship, citationGrahaDrishti, citationVimshottari,
-                             citationBavBphs .moon, citationBavBphs .venus, citationSav,
+                             citationChara7, citationBavBphs .moon, citationBavBphs .venus, citationSav,
                              citationDoubleTransit]
   divergences            := [
     "Timing: doubleTransit (Saturn AND Jupiter simultaneously from Lagna)",
     "Timing houses: focalHouse narrowing when query specifies focalHouse",
-    "Karakas: chara7 metadata declared (K.N. Rao rejects 8-karaka Rahu; degree-ranked computation pending Phase 6)",
+    "Karakas: chara7 (K.N. Rao rejects 8-karaka Rahu; chara7 computed by 'lightctl details', Layer 1 Potential still evaluates query.karakas)",
     "BAV: BPHS/PVR recension (4-cell diff vs. Brihat Jataka)"
   ]
 }
@@ -170,11 +172,11 @@ def allLineages : List LineageSpec :=
 def lookupLineage (id : String) : Option LineageSpec :=
   allLineages.find? (fun s => s.id == id)
 
-private def dedupCitations (xs : List SourceCitation) : List SourceCitation :=
+def dedupCitations (xs : List SourceCitation) : List SourceCitation :=
   let rec go (seen acc : List SourceCitation) : List SourceCitation → List SourceCitation
     | []      => acc.reverse
     | c :: cs =>
-      if seen.contains c then go seen acc cs
+      if seen.any (fun x => decide (x = c)) then go seen acc cs
       else go (c :: seen) (c :: acc) cs
   go [] [] xs
 
@@ -191,6 +193,13 @@ def allUniqueCitations : List SourceCitation :=
     , citationTattvaStrict
     , citationVimshottari
     , citationDashaYearBasis
+    , citationNavamsha
+    , citationDashamsha
+    , citationDeepDignity
+    , citationCombustion
+    , citationCombustionMoon
+    , citationChara7
+    , citationChara8
     , citationKathaChariot
     , citationGochara
     , citationDoubleTransit

@@ -16,6 +16,7 @@ inductive TextId where
   | phaladeepika
   | jatakaParijata
   | saravali
+  | suryaSiddhanta
   | kathaUpanishad
   | svetasvataraUpanishad
   | maitriUpanishad

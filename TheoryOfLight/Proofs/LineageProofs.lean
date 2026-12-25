@@ -289,11 +289,81 @@ theorem allLineages_ids_nodup :
 theorem lookupLineage_finds_all :
     allLineages.all (fun s => (lookupLineage s.id).isSome) = true := by decide
 
+private theorem nodup_append_singleton {α : Type} (xs : List α) (x : α)
+    (hxs : xs.Nodup) (hx : x ∉ xs) : (xs ++ [x]).Nodup := by
+  induction xs with
+  | nil => simp
+  | cons y ys ih =>
+    rw [List.cons_append, List.nodup_cons]
+    simp only [List.nodup_cons, List.mem_cons] at hxs hx
+    refine ⟨?_, ih hxs.2 (fun h => hx (Or.inr h))⟩
+    intro hmem
+    rcases List.mem_append.mp hmem with hy | hy
+    · exact hxs.1 hy
+    · simp only [List.mem_singleton] at hy
+      exact hx (Or.inl hy.symm)
+
+private theorem nodup_rev {α : Type} (xs : List α) (h : xs.Nodup) : xs.reverse.Nodup := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.nodup_cons] at h
+    rw [List.reverse_cons]
+    exact nodup_append_singleton xs.reverse x (ih h.2) (by simpa [List.mem_reverse] using h.1)
+
+private theorem dedupCitations_go_nodup (seen acc xs : List SourceCitation)
+    (hacc : acc.Nodup) (hsub : ∀ x ∈ acc, x ∈ seen) :
+    (dedupCitations.go seen acc xs).Nodup := by
+  induction xs generalizing seen acc with
+  | nil =>
+    unfold dedupCitations.go
+    exact nodup_rev acc hacc
+  | cons c cs ih =>
+    unfold dedupCitations.go
+    split
+    · exact ih seen acc hacc hsub
+    · next hnc =>
+      have hnot_seen : c ∉ seen := by
+        intro hc
+        exact hnc (List.any_eq_true.mpr ⟨c, hc, decide_eq_true rfl⟩)
+      have hnot_acc : c ∉ acc := fun ha => hnot_seen (hsub c ha)
+      apply ih (c :: seen) (c :: acc) (List.nodup_cons.mpr ⟨hnot_acc, hacc⟩)
+      intro x hx
+      rcases List.mem_cons.mp hx with rfl | hx'
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem c (hsub x hx')
+
+private theorem dedupCitations_go_nonempty (seen acc xs : List SourceCitation)
+    (h : acc ≠ [] ∨ (∃ x ∈ xs, x ∉ seen)) :
+    dedupCitations.go seen acc xs ≠ [] := by
+  induction xs generalizing seen acc with
+  | nil =>
+    rcases h with hacc | ⟨_, hm, _⟩
+    · simp [dedupCitations.go, hacc]
+    · cases hm
+  | cons c cs ih =>
+    unfold dedupCitations.go
+    split
+    · next hany =>
+      rcases List.any_eq_true.mp hany with ⟨y, hy, hyeq⟩
+      have hc : c ∈ seen := of_decide_eq_true hyeq ▸ hy
+      apply ih seen acc
+      rcases h with hacc | ⟨x, hx, hxs⟩
+      · left; exact hacc
+      · rcases List.mem_cons.mp hx with rfl | hx'
+        · exact absurd hc hxs
+        · right; exact ⟨x, hx', hxs⟩
+    · apply ih (c :: seen) (c :: acc)
+      left; simp
+
 theorem allUniqueCitations_nodup :
-    allUniqueCitations.Nodup := by decide
+    allUniqueCitations.Nodup :=
+  dedupCitations_go_nodup [] [] _ List.nodup_nil (fun _ h => by cases h)
 
 theorem allUniqueCitations_nonempty :
-    allUniqueCitations ≠ [] := by decide
+    allUniqueCitations ≠ [] :=
+  dedupCitations_go_nonempty [] [] _
+    (Or.inr ⟨TheoryOfLight.Rules.Parashari.citationLordship, by simp, by simp⟩)
 
 theorem kn_rao_policy_accurate :
     knRaoParashari.defaultTransitRule = .doubleTransit ∧

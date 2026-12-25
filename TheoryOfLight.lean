@@ -8,6 +8,7 @@ import TheoryOfLight.Rules.Parashari
 import TheoryOfLight.Rules.Ashtakavarga
 import TheoryOfLight.Rules.Vimshottari
 import TheoryOfLight.Rules.Mechanisms
+import TheoryOfLight.Rules.Degrees
 
 import TheoryOfLight.Engine.Potential
 import TheoryOfLight.Engine.Strength
@@ -22,6 +23,7 @@ import TheoryOfLight.Proofs.AshtakavargaProofs
 import TheoryOfLight.Proofs.TimingProofs
 import TheoryOfLight.Proofs.EngineProofs
 import TheoryOfLight.Proofs.LineageProofs
+import TheoryOfLight.Proofs.DegreeProofs
 import TheoryOfLight.Proofs.VerificationTests
 
 import TheoryOfLight.Examples.BusinessQuery

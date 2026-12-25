@@ -15,6 +15,7 @@ Commands:
 - `lightctl eval <chart.json> <query_bundle.json> [--lineage <id>]`
 - `lightctl diff <chart.json> <query_bundle.json> [--lineages id1,id2,...]`
 - `lightctl sav <chart.json> [--lineage <id>]`
+- `lightctl details <chart.json> [--karaka chara7|chara8|sthira]`
 - `lightctl dasha <chart.json> --elapsed-seconds <n> [--basis gregorian|julian|sidereal|savana]`
 - `lightctl help`
 
@@ -40,6 +41,7 @@ private def usage : String :=
   "  lightctl eval <chart.json> <query_bundle.json> [--lineage <id>]     Run 4-layer engine with DerivationTrace\n" ++
   "  lightctl diff <chart.json> <query_bundle.json> [--lineages a,b,...] Compare outcomes & divergences across lineages\n" ++
   "  lightctl sav <chart.json> [--lineage <id>]                          Compute verified BAV & SAV (total = 337)\n" ++
+  "  lightctl details <chart.json> [--karaka chara7|chara8|sthira]       Compute D-9/D-10 Vargas, Nakshatra/Pada, exaltation, combustion & Chara Karakas\n" ++
   "  lightctl dasha <chart.json> --elapsed-seconds <n> [--basis <name>]  Compute exact Vimshottari MD/AD/PD in Lean\n" ++
   "  lightctl help                                                       Show this help message\n" ++
   "\nNotes:\n" ++
@@ -88,6 +90,7 @@ private structure ParsedArgs where
   lineages : Option String := none
   elapsedSeconds : Option String := none
   basis : Option String := none
+  karaka : Option String := none
 
 private def parseCliArgs (allowedFlags : List String) (args : List String) : Except String ParsedArgs :=
   let rec go (acc : ParsedArgs) : List String → Except String ParsedArgs
@@ -149,6 +152,20 @@ private def parseCliArgs (allowedFlags : List String) (args : List String) : Exc
           .error "Flag '--basis' is not valid for this command"
         else if acc.basis.isSome then .error "Flag '--basis' provided more than once"
         else go { acc with basis := some (arg.drop 8).toString } rest
+      else if arg == "--karaka" then
+        if !allowedFlags.contains "--karaka" then
+          .error "Flag '--karaka' is not valid for this command"
+        else match rest with
+          | val :: rs =>
+            if val.startsWith "-" then .error "Missing argument for '--karaka'"
+            else if acc.karaka.isSome then .error "Flag '--karaka' provided more than once"
+            else go { acc with karaka := some val } rs
+          | [] => .error "Missing argument for '--karaka'"
+      else if arg.startsWith "--karaka=" then
+        if !allowedFlags.contains "--karaka" then
+          .error "Flag '--karaka' is not valid for this command"
+        else if acc.karaka.isSome then .error "Flag '--karaka' provided more than once"
+        else go { acc with karaka := some (arg.drop 9).toString } rest
       else if arg.startsWith "-" then
         .error s!"Unknown flag '{arg}'"
       else
@@ -250,6 +267,29 @@ def main (args : List String) : IO UInt32 := do
           | .error e => IO.eprintln s!"Chart error: {e}"; return 1
       | _ =>
         IO.eprintln "Argument error: 'sav' expects <chart.json> [--lineage <id>]"
+        return 1
+  | "details" :: rest =>
+    match parseCliArgs ["--karaka"] rest with
+    | .error e => IO.eprintln s!"Argument error: {e}"; return 1
+    | .ok parsed =>
+      match parsed.positionals with
+      | [chartPath] =>
+        let schemeRes : Except String (Option TheoryOfLight.Core.KarakaScheme) :=
+          match parsed.karaka with
+          | none   => .ok none
+          | some k => (karakaSchemeOfStr k.toLower).map some
+        match schemeRes with
+        | .error e => IO.eprintln s!"Argument error: {e}"; return 1
+        | .ok maybeScheme =>
+          let cj ← loadJson chartPath
+          match cj.bind parseChart with
+          | .error e => IO.eprintln s!"Chart error: {e}"; return 1
+          | .ok chart =>
+            let scheme := maybeScheme.getD chart.config.karakaScheme
+            IO.println (chartDetailsToJson chart scheme).pretty
+            return 0
+      | _ =>
+        IO.eprintln "Argument error: 'details' expects <chart.json> [--karaka chara7|chara8|sthira]"
         return 1
   | "dasha" :: rest =>
     match parseCliArgs ["--elapsed-seconds", "--basis"] rest with

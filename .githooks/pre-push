@@ -61,10 +61,11 @@ fi
 # 3. Offline differential & P1 end-to-end tests
 if [ "$NEED_TESTS" -eq 1 ]; then
   if [ -x ".venv/bin/python" ] && [ -x ".lake/build/bin/lightctl" ]; then
-    echo "pre-push: Running differential, P1 edge-case, and Vimshottari tests..."
+    echo "pre-push: Running differential, P1 edge-case, Vimshottari, and degree tests..."
     .venv/bin/python tests/differential_check.py
     .venv/bin/python tests/test_p1_edge_cases.py
     .venv/bin/python tests/test_vimshottari.py
+    .venv/bin/python tests/test_degrees.py
   else
     echo "pre-push: WARNING — skipping Python/CLI tests (.venv or lightctl binary missing)." >&2
   fi
